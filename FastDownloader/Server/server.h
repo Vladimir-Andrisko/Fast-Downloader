@@ -4,8 +4,12 @@
 #include <QObject>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QSet>
+#include "clienthandle.h"
 
-class Server : public QObject
+#define PORT 27000
+
+class Server : public QTcpServer
 {
     Q_OBJECT
 public:
@@ -13,24 +17,13 @@ public:
     ~Server();
 
     bool startServer();
+    void stopServer();
 
 private slots:
-    // Called automatically when a client attempts to connect
-    void acceptTheConnection();
-
-    // Called automatically when data sent by a client is fully available to the server
-    void respondToConnection();
-
-    // Called automatically when client has closed the connection
-    void connectionAboutToClose();
 
 private:
-
-    // Variable (socket) to store listening tcpserver
-    QTcpServer tcpServer;
-
-    // Variable (socket) to store newly established connection with the client
-    QTcpSocket* connectionSoc;
+    void incomingConnection(qintptr socketDescriptor) override;
+    QSet<ClientHandle*> clientThreads;
 
 signals:
 };

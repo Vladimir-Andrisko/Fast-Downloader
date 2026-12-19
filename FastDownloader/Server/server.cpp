@@ -25,7 +25,6 @@ void Server::incomingConnection(qintptr socketDescriptor) {
 bool Server::startServer() {
     bool status = listen(QHostAddress::Any, PORT);
 
-    // Check if the server did start correctly or not
     if (status == true) {
         qDebug() << "Server started. Server now listening on port " << QString::number(PORT);
     } else {

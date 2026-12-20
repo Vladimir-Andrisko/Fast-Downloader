@@ -1,24 +1,32 @@
 #include <QCoreApplication>
-#include <client.h>
+#include "client.h"
+#include "userinterface.h"
 
 int main(int argc, char *argv[])
 {
     QCoreApplication a(argc, argv);
 
-    // Set up code that uses the Qt event loop here.
-    // Call QCoreApplication::quit() or QCoreApplication::exit() to quit the application.
-    // A not very useful example would be including
-    // #include <QTimer>
-    // near the top of the file and calling
-    // QTimer::singleShot(5000, &a, &QCoreApplication::quit);
-    // which quits the application after 5 seconds.
+    UserInterface ui;
+    Client client;
 
-    // If you do not need a running Qt event loop, remove the call
-    // to QCoreApplication::exec() or use the Non-Qt Plain C++ Application template.
+    // UI to quit
+    QObject::connect(&ui, &UserInterface::quitRequested, &a, &QCoreApplication::quit);
 
-    Client proba;
-    proba.connectToServer();
-    qDebug() << "Alo zapoceo sam\n";
+    // UI to client
+    QObject::connect(&ui, &UserInterface::infoRequested, &client, &Client::listInfo);
+    QObject::connect(&ui, &UserInterface::fileInfoRequested, &client, &Client::listFile);
+    QObject::connect(&ui, &UserInterface::donwloadRequested, &client, &Client::download);
+    QObject::connect(&ui, &UserInterface::quitRequested, &client, &Client::quit);
+    QObject::connect(&ui, &UserInterface::connectRequested, &client, &Client::connectToServer);
+
+    // client to ui
+    QObject::connect(&client, &Client::connected, &ui, &UserInterface::showConnected);
+    QObject::connect(&client, &Client::errorOccurred, &ui, &UserInterface::showError);
+    QObject::connect(&client, &Client::signalFileList, &ui, &UserInterface::showFileList);
+    QObject::connect(&client, &Client::signalFileInfo, &ui, &UserInterface::showFileInfo);
+
+
+    ui.startInput();
 
     return QCoreApplication::exec();
 }

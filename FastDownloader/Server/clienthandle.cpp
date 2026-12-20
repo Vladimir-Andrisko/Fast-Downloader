@@ -159,9 +159,20 @@ void ClientHandle::handleWaitAck(QTcpSocket& socket, const QByteArray& message, 
 
 void ClientHandle::sendFileList(QTcpSocket& socket) {
     QDir database_dir(DATABASE_DIR);
+
+    QByteArray response = QByteArray(LIST_RESPONSE) + SEPARATOR;
+
+    if (!database_dir.exists()) {
+        response += ERROR;
+        response += "\rall\n";
+        socket.write(response);
+        return;
+    }
+
     const QStringList files = database_dir.entryList(QDir::Files);
 
-    QByteArray response = QByteArray(LIST) + "\rall";
+    response += SUCCESS;
+    response += "\rall";
 
     for (const QString& filename : files) {
         response += SEPARATOR;
@@ -176,7 +187,24 @@ void ClientHandle::sendFileInfo(QTcpSocket& socket, const QString& filename) {
     QDir database_dir(DATABASE_DIR);
     QFileInfo file(database_dir.filePath(filename));
 
-    QByteArray response = QByteArray(LIST) + SEPARATOR + filename.toUtf8() + SEPARATOR + QByteArray::number(file.size()) + MSG_END;
+    QByteArray response = QByteArray(LIST_RESPONSE) + SEPARATOR;
+
+    if (!file.exists() || !file.isFile() || !file.isReadable()) {
+        response += ERROR;
+        response += SEPARATOR;
+        response += filename.toUtf8();
+        response += MSG_END;
+
+        socket.write(response);
+        return;
+    }
+
+    response += SUCCESS;
+    response += SEPARATOR;
+    response += filename.toUtf8();
+    response += SEPARATOR;
+    response += QByteArray::number(file.size());
+    response += MSG_END;
 
     socket.write(response);
 }

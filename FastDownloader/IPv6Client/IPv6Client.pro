@@ -10,7 +10,9 @@ CONFIG += c++17 cmdline
 
 SOURCES += \
         client.cpp \
-        main.cpp
+        main.cpp \
+        userinterface.cpp \
+        worker.cpp
 
 
 # Default rules for deployment.
@@ -19,7 +21,9 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 !isEmpty(target.path): INSTALLS += target
 
 HEADERS += \
-    client.h
+    client.h \
+    userinterface.h \
+    worker.h
 
 win32:CONFIG(release, debug|release): LIBS += -L$$OUT_PWD/../Common/release/ -lCommon
 else:win32:CONFIG(debug, debug|release): LIBS += -L$$OUT_PWD/../Common/debug/ -lCommon

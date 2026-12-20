@@ -6,8 +6,7 @@
 #include <QTcpSocket>
 #include <QSet>
 #include "clienthandle.h"
-
-#define PORT 27000
+#include "protocol.h"
 
 class Server : public QTcpServer
 {

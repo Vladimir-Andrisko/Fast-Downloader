@@ -2,36 +2,68 @@
 #define CLIENT_H
 
 #include <QObject>
+#include <QString>
 #include <QTcpSocket>
+#include <QByteArray>
+#include <QElapsedTimer>
+
+#include "worker.h"
 #include "protocol.h"
+#include "playfair.h"
 
 class Client : public QObject
 {
     Q_OBJECT
 public:
     explicit Client(QObject *parent = nullptr);
-    // Initiate connection with server
+
+signals:
+    void connected();
+    void errorOccurred(const QString& message);
+    void signalFileList(const QString& files);
+    void signalFileInfo(const QString& filename, qint64 size);
+    void signalDownloadFinished();
+
+    void startDownloading();
+
+public slots:
     void connectToServer();
+    void listInfo();
+    void listFile(const QString& filename);
+    void download(const QString& filename);
+    void quit();
 
-    // Send a message to server
-    void sendMessageToServer(QString msg);
-
-    // End connection
-    void endConnection();
+    void acceptWorkerConnected();
+    void acceptWorkerError();
+    void acceptWorkerFinnished();
 
 private slots:
-    // This function is called when the connection has been established successfully with the server stated.
     void connectionInit();
-
-    // This function is called if there is an error (or disruption) in the connection
     void handleError(QAbstractSocket::SocketError err);
 
-    // This function is called when the data is fully arrived from the server to the client
-    void dataArrived();
+    void parseMessage();
 
 private:
-    // Variable (socket) to hold the client connection data
+    void parseClientConnectedMessages(const QByteArray& msg);
+    void createWorkers();
+    void destroyWorkers();
+
+private:
+    enum class State {START, CLIENT_CONNECTING, CLIENT_IDLE, WAIT_WORKERS, DOWNLOADING};
+    State clientState = State::START;
+
     QTcpSocket tcpSocket;
+    QByteArray receiveBuffer;
+
+    bool downloadPending = false;
+    QString downloadFileName;
+    qint64 downloadSize = 0;
+
+    int numConnectedWorkers_ = 0;
+    int numFinnishedWorkers_ = 0;
+
+    QList<Worker*> workers_;
+    QElapsedTimer downloadTimer;
 };
 
 #endif // CLIENT_H

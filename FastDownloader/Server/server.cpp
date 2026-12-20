@@ -23,10 +23,10 @@ void Server::incomingConnection(qintptr socketDescriptor) {
 }
 
 bool Server::startServer() {
-    bool status = listen(QHostAddress::Any, PORT);
+    bool status = listen(QHostAddress::Any, SERVER_PORT);
 
     if (status == true) {
-        qDebug() << "Server started. Server now listening on port " << QString::number(PORT);
+        qDebug() << "Server started. Server now listening on port " << QString::number(SERVER_PORT);
     } else {
         qDebug() << "Server Start failure:" << errorString();
     }

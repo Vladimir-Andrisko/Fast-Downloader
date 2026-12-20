@@ -3,9 +3,7 @@
 
 #include <QObject>
 #include <QTcpSocket>
-
-#define SERVER_IP_ADDRESS "::1"
-#define SERVER_PORT 27000
+#include "protocol.h"
 
 class Client : public QObject
 {

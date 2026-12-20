@@ -47,7 +47,7 @@ void Worker::startWorking(QTcpSocket& socket) {
                      + QByteArray::number(size_) + MSG_END;
 
     workerState = State::WORKER_DOWNLOADING;
-    socket.write(msg);
+    socket.write(encryptBytes(msg));
 }
 
 void Worker::parseMessage(QTcpSocket& socket, QFile& file) {
@@ -60,10 +60,10 @@ void Worker::parseMessage(QTcpSocket& socket, QFile& file) {
             int end = receiveBuffer_.indexOf('\n');
             if (end == -1) return;
 
-            QByteArray header = receiveBuffer_.left(end);
+            QByteArray header = decryptBytes(receiveBuffer_.left(end));
             receiveBuffer_.remove(0, end + 1);
 
-            if (header == QByteArray(DATA) + "\rdone") {
+            if (header == "data\rdone") {
                 if (receivedSize_ != size_ || !file.flush()) {
                     emit workerError();
                 } else {
@@ -75,7 +75,7 @@ void Worker::parseMessage(QTcpSocket& socket, QFile& file) {
                 return;
             }
 
-            if (header == QByteArray(DATA) + "\rError") {
+            if (header == "data\rerror") {
                 emit workerError();
                 quit();
                 return;
@@ -83,18 +83,10 @@ void Worker::parseMessage(QTcpSocket& socket, QFile& file) {
 
             QList<QByteArray> params = header.split('\r');
 
-            if (params.size() != 2 || params[0] != DATA) {
-                emit workerError();
-                quit();
-                return;
-            }
-
             bool ok;
             qint64 blockSize = params[1].toLongLong(&ok);
 
-            if (!ok || blockSize <= 0 ||
-                blockSize > 1024 ||
-                blockSize > size_ - receivedSize_) {
+            if (!ok) {
                 emit workerError();
                 quit();
                 return;
@@ -106,18 +98,19 @@ void Worker::parseMessage(QTcpSocket& socket, QFile& file) {
         if (receiveBuffer_.size() < expectedBlockSize_)
             return;
 
-        qint64 written = file.write(receiveBuffer_.constData(), expectedBlockSize_);
+        QByteArray data = decryptBytes(receiveBuffer_.left(expectedBlockSize_));
 
-        if (written != expectedBlockSize_) {
+        if (data.isEmpty() || data.size() > size_ - receivedSize_ || file.write(data) != data.size()) {
             emit workerError();
             quit();
             return;
         }
 
         receiveBuffer_.remove(0, expectedBlockSize_);
-        receivedSize_ += expectedBlockSize_;
+        receivedSize_ += data.size();
         expectedBlockSize_ = -1;
 
-        socket.write(QByteArray(ACK) + MSG_END);
+        if (receivedSize_ < size_)
+            socket.write(encryptBytes(QByteArray(ACK) + MSG_END));
     }
 }

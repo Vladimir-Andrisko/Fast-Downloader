@@ -5,9 +5,11 @@
 #include <QString>
 #include <QTcpSocket>
 #include <QByteArray>
-#include <vector>
+#include <QElapsedTimer>
+
 #include "worker.h"
 #include "protocol.h"
+#include "playfair.h"
 
 class Client : public QObject
 {
@@ -50,8 +52,6 @@ private:
     enum class State {START, CLIENT_CONNECTING, CLIENT_IDLE, WAIT_WORKERS, DOWNLOADING};
     State clientState = State::START;
 
-    static constexpr int MAX_WORKERS = 4;
-
     QTcpSocket tcpSocket;
     QByteArray receiveBuffer;
 
@@ -63,6 +63,7 @@ private:
     int numFinnishedWorkers_ = 0;
 
     QList<Worker*> workers_;
+    QElapsedTimer downloadTimer;
 };
 
 #endif // CLIENT_H

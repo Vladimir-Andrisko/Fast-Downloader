@@ -33,7 +33,7 @@ void Client::parseMessage() {
 
     int end;
     while ((end = receiveBuffer.indexOf('\n')) != -1) {
-        QByteArray msg = receiveBuffer.left(end);
+        QByteArray msg = decryptBytes(receiveBuffer.left(end));
         receiveBuffer.remove(0, end + 1);
 
         switch (clientState) {
@@ -57,14 +57,14 @@ void Client::listInfo() {
     if (clientState != State::CLIENT_IDLE) return;
 
     QByteArray msg = QByteArray(LIST) + SEPARATOR + "all" + MSG_END;
-    tcpSocket.write(msg);
+    tcpSocket.write(encryptBytes(msg));
 }
 
 void Client::listFile(const QString& filename) {
     if (clientState != State::CLIENT_IDLE) return;
 
     QByteArray msg = QByteArray(LIST) + SEPARATOR + filename.toUtf8() + MSG_END;
-    tcpSocket.write(msg);
+    tcpSocket.write(encryptBytes(msg));
 }
 
 void Client::download(const QString& filename) {
@@ -73,7 +73,7 @@ void Client::download(const QString& filename) {
 
     QByteArray msg = QByteArray(LIST) + SEPARATOR + filename.toUtf8() + MSG_END;
     downloadPending = true;
-    tcpSocket.write(msg);
+    tcpSocket.write(encryptBytes(msg));
 }
 
 void Client::quit() {
@@ -162,6 +162,7 @@ void Client::acceptWorkerConnected() {
 
     if (numConnectedWorkers_ == MAX_WORKERS) {
         emit startDownloading();
+        downloadTimer.start();
         clientState = State::DOWNLOADING;
     }
 
@@ -183,6 +184,10 @@ void Client::acceptWorkerFinnished() {
     if (numFinnishedWorkers_ == MAX_WORKERS) {
         destroyWorkers();
         emit signalDownloadFinished();
+
+        qint64 ms = downloadTimer.elapsed();
+        qDebug() << "Download time: " << ms << "ms\n";
+
         clientState = State::CLIENT_IDLE;
     }
 }

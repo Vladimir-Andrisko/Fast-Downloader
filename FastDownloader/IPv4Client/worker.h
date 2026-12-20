@@ -7,6 +7,7 @@
 #include <QTcpSocket>
 #include <QFile>
 #include "protocol.h"
+#include "playfair.h"
 
 class Worker : public QThread
 {

@@ -48,7 +48,7 @@ void ClientHandle::msgHandle(QTcpSocket& socket) {
     qsizetype pos;
 
     while ((pos = receiveBuffer.indexOf('\n')) != -1) {
-        QByteArray message = receiveBuffer.left(pos);
+        QByteArray message = decryptBytes(receiveBuffer.left(pos));
         receiveBuffer.remove(0, pos + 1);
 
         switch (clientState) {
@@ -79,6 +79,7 @@ void ClientHandle::msgHandle(QTcpSocket& socket) {
 
 void ClientHandle::parseMessage(QTcpSocket& socket, const QByteArray& msg) {
     QList<QByteArray> params = msg.split('\r');
+    params[0] = params[0].toUpper();
 
     // List (all) and List (file)
     if (params[0] == LIST && params.size() == 2) {
@@ -100,7 +101,7 @@ void ClientHandle::parseMessage(QTcpSocket& socket, const QByteArray& msg) {
 
         if (!okSegment || !okSize || segment < 0 || size <= 0) {
             qDebug() << "Invalid arguments for downlaod: \n";
-            socket.write(DATA_ERROR);
+            socket.write(encryptBytes(DATA_ERROR));
             return;
         }
 
@@ -109,7 +110,7 @@ void ClientHandle::parseMessage(QTcpSocket& socket, const QByteArray& msg) {
             clientState = State::TRANSFERING;
         } else {
             qDebug() << "Error opening: " << filename << " file\n";
-            socket.write(DATA_ERROR);
+            socket.write(encryptBytes(DATA_ERROR));
         }
 
     } else if (params[0] == DISCONNECT && params.size() == 1) {
@@ -123,14 +124,16 @@ void ClientHandle::handleTransfering(QTcpSocket& socket) {
     qint64 size = qMin(remainingSize, BLOCK_SIZE);
     QByteArray data = transferFile->read(size);
 
-    socket.write(dataHeader(data.size()));
-    socket.write(data);
+    QByteArray encryptedData = encryptBytes(data);
+
+    socket.write(encryptBytes(dataHeader(encryptedData.size())));
+    socket.write(encryptedData);
 
     remainingSize -= data.size();
 
     if (remainingSize == 0) {
 
-        socket.write(DATA_DONE);
+        socket.write(encryptBytes(DATA_DONE));
         transferFile->close();
         clientState = State::CLIENT_CONNECTED;
 
@@ -146,12 +149,12 @@ void ClientHandle::handleWaitAck(QTcpSocket& socket, const QByteArray& message, 
     if (timeout) {
         ackTimer->stop();
 
-        socket.write(DATA_ERROR);
+        socket.write(encryptBytes(DATA_ERROR));
 
         transferFile->close();
         clientState = State::CLIENT_CONNECTED;
 
-    } else if (message == ACK) {
+    } else if (message.toUpper() == ACK) {
         ackTimer->stop();
         clientState = State::TRANSFERING;
     }
@@ -165,7 +168,7 @@ void ClientHandle::sendFileList(QTcpSocket& socket) {
     if (!database_dir.exists()) {
         response += ERROR;
         response += "\rall\n";
-        socket.write(response);
+        socket.write(encryptBytes(response));
         return;
     }
 
@@ -180,7 +183,7 @@ void ClientHandle::sendFileList(QTcpSocket& socket) {
     }
 
     response += MSG_END;
-    socket.write(response);
+    socket.write(encryptBytes(response));
 }
 
 void ClientHandle::sendFileInfo(QTcpSocket& socket, const QString& filename) {
@@ -195,7 +198,7 @@ void ClientHandle::sendFileInfo(QTcpSocket& socket, const QString& filename) {
         response += filename.toUtf8();
         response += MSG_END;
 
-        socket.write(response);
+        socket.write(encryptBytes(response));
         return;
     }
 
@@ -206,5 +209,5 @@ void ClientHandle::sendFileInfo(QTcpSocket& socket, const QString& filename) {
     response += QByteArray::number(file.size());
     response += MSG_END;
 
-    socket.write(response);
+    socket.write(encryptBytes(response));
 }

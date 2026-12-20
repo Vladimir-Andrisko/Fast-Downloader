@@ -7,6 +7,7 @@
 #include <QFile>
 #include <QDir>
 #include "protocol.h"
+#include "playfair.h"
 
 class ClientHandle : public QThread
 {

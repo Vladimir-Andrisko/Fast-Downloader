@@ -8,7 +8,7 @@ Client::Client(QObject *parent) : QObject{parent} {
 
 void Client::connectToServer() {
     // Attempt to connect to server
-    tcpSocket.connectToHost(SERVER_IP_ADDRESS, SERVER_PORT, QIODevice::ReadWrite, QAbstractSocket::IPv6Protocol);
+    tcpSocket.connectToHost(SERVER_IP6_ADDRESS, SERVER_PORT, QIODevice::ReadWrite, QAbstractSocket::IPv6Protocol);
 
 }
 

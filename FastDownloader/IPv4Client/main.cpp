@@ -24,6 +24,7 @@ int main(int argc, char *argv[])
     QObject::connect(&client, &Client::errorOccurred, &ui, &UserInterface::showError);
     QObject::connect(&client, &Client::signalFileList, &ui, &UserInterface::showFileList);
     QObject::connect(&client, &Client::signalFileInfo, &ui, &UserInterface::showFileInfo);
+    QObject::connect(&client, &Client::signalDownloadFinished, &ui, &UserInterface::showDownloadFinished);
 
 
     ui.startInput();

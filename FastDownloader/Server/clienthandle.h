@@ -36,10 +36,6 @@ private:
 
         transferFile->setFileName(database_dir.filePath(filename));
 
-        qDebug() << "Working directory:" << QDir::currentPath();
-        qDebug() << "File path:" << QFileInfo(*transferFile).absoluteFilePath();
-        qDebug() << "File exists:" << transferFile->exists();
-
         if (!transferFile->open(QIODevice::ReadOnly)) {
             qDebug() << "File error:" << transferFile->errorString();
             return false;

@@ -8,7 +8,7 @@ Client::Client(QObject *parent) : QObject{parent} {
 
 void Client::connectToServer() {
     clientState = State::CLIENT_CONNECTING;
-    tcpSocket.connectToHost(SERVER_IP_ADDRESS, SERVER_PORT, QIODevice::ReadWrite, QAbstractSocket::IPv4Protocol);
+    tcpSocket.connectToHost(SERVER_IP4_ADDRESS, SERVER_PORT, QIODevice::ReadWrite, QAbstractSocket::IPv4Protocol);
 }
 
 void Client::handleError(QAbstractSocket::SocketError err) {
@@ -54,27 +54,22 @@ void Client::parseMessage() {
 }
 
 void Client::listInfo() {
-    if (clientState != State::CLIENT_IDLE) {
-        return;
-    }
+    if (clientState != State::CLIENT_IDLE) return;
 
     QByteArray msg = QByteArray(LIST) + SEPARATOR + "all" + MSG_END;
     tcpSocket.write(msg);
 }
 
 void Client::listFile(const QString& filename) {
-    if (clientState != State::CLIENT_IDLE) {
-        return;
-    }
+    if (clientState != State::CLIENT_IDLE) return;
 
     QByteArray msg = QByteArray(LIST) + SEPARATOR + filename.toUtf8() + MSG_END;
     tcpSocket.write(msg);
 }
 
 void Client::download(const QString& filename) {
-    if (clientState != State::CLIENT_IDLE) {
-        return;
-    }
+    if (clientState != State::CLIENT_IDLE) return;
+
 
     QByteArray msg = QByteArray(LIST) + SEPARATOR + filename.toUtf8() + MSG_END;
     downloadPending = true;
@@ -118,11 +113,89 @@ void Client::parseClientConnectedMessages(const QByteArray& msg) {
         if (downloadPending) {
             downloadPending = false;
             downloadSize = size;
+            downloadFileName = filename;
 
-            // create async madafakas
             clientState = State::WAIT_WORKERS;
+            createWorkers();
         } else {
             emit signalFileInfo(filename, size);
         }
     }
+}
+
+void Client::createWorkers() {
+    const qint64 segmentSize = downloadSize / MAX_WORKERS;
+
+    numConnectedWorkers_ = 0;
+    numFinnishedWorkers_ = 0;
+
+    QFile file(downloadFileName);
+
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || !file.resize(downloadSize)) {
+        emit errorOccurred("Cannot create output file!\n");
+        clientState = State::CLIENT_IDLE;
+        return;
+    }
+
+    file.close();
+
+    for (int i = 0; i < MAX_WORKERS; i++) {
+        qint64 offset = i * segmentSize;
+
+        qint64 size = (i == MAX_WORKERS-1) ? downloadSize - offset : segmentSize;
+        Worker* worker = new Worker(downloadFileName, offset, size, this);
+
+        connect(worker, &Worker::workerConnected, this, &Client::acceptWorkerConnected);
+        connect(worker, &Worker::workerError, this, &Client::acceptWorkerError);
+        connect(worker, &Worker::workerFinnished, this, &Client::acceptWorkerFinnished);
+        connect(this, &Client::startDownloading, worker, &Worker::downloadRequested);
+
+        workers_.append(worker);
+        worker->start();
+    }
+}
+
+void Client::acceptWorkerConnected() {
+    if (clientState != State::WAIT_WORKERS) return;
+
+    numConnectedWorkers_++;
+
+    if (numConnectedWorkers_ == MAX_WORKERS) {
+        emit startDownloading();
+        clientState = State::DOWNLOADING;
+    }
+
+}
+
+void Client::acceptWorkerError() {
+    clientState = State::CLIENT_IDLE;
+
+    emit errorOccurred("Worker failed\n");
+    destroyWorkers();
+
+}
+
+void Client::acceptWorkerFinnished() {
+    if (clientState != State::DOWNLOADING) return;
+
+    numFinnishedWorkers_++;
+
+    if (numFinnishedWorkers_ == MAX_WORKERS) {
+        destroyWorkers();
+        emit signalDownloadFinished();
+        clientState = State::CLIENT_IDLE;
+    }
+}
+
+void Client::destroyWorkers() {
+    for (Worker* worker : workers_) {
+        worker->quit();
+    }
+
+    for (Worker* worker : workers_) {
+        worker->wait();
+        worker->deleteLater();
+    }
+
+    workers_.clear();
 }

@@ -5,6 +5,10 @@
 
 #define MAX_MESSAGE_LENGTH 1024
 
+#define SERVER_IP4_ADDRESS "127.0.0.1"
+#define SERVER_IP6_ADDRESS "::1"
+#define SERVER_PORT 27000
+
 inline constexpr char LIST[] = "LIST";
 inline constexpr char LIST_RESPONSE[] = "LIST_RESPONSE";
 inline constexpr char GET[] = "GET";

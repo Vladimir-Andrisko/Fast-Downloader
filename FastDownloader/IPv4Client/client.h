@@ -5,10 +5,9 @@
 #include <QString>
 #include <QTcpSocket>
 #include <QByteArray>
+#include <vector>
+#include "worker.h"
 #include "protocol.h"
-
-#define SERVER_IP_ADDRESS "127.0.0.1"
-#define SERVER_PORT 27000
 
 class Client : public QObject
 {
@@ -23,12 +22,18 @@ signals:
     void signalFileInfo(const QString& filename, qint64 size);
     void signalDownloadFinished();
 
+    void startDownloading();
+
 public slots:
     void connectToServer();
     void listInfo();
     void listFile(const QString& filename);
     void download(const QString& filename);
     void quit();
+
+    void acceptWorkerConnected();
+    void acceptWorkerError();
+    void acceptWorkerFinnished();
 
 private slots:
     void connectionInit();
@@ -38,18 +43,26 @@ private slots:
 
 private:
     void parseClientConnectedMessages(const QByteArray& msg);
+    void createWorkers();
+    void destroyWorkers();
 
 private:
     enum class State {START, CLIENT_CONNECTING, CLIENT_IDLE, WAIT_WORKERS, DOWNLOADING};
+    State clientState = State::START;
+
     static constexpr int MAX_WORKERS = 4;
 
     QTcpSocket tcpSocket;
-    State clientState = State::START;
-
     QByteArray receiveBuffer;
 
     bool downloadPending = false;
+    QString downloadFileName;
     qint64 downloadSize = 0;
+
+    int numConnectedWorkers_ = 0;
+    int numFinnishedWorkers_ = 0;
+
+    QList<Worker*> workers_;
 };
 
 #endif // CLIENT_H

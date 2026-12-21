@@ -104,6 +104,7 @@ void Client::parseClientConnectedMessages(const QByteArray& msg) {
         QString filename = QString::fromUtf8(params[2]);
 
         if (params[1] == QByteArray(1, ERROR)) {
+            downloadPending = false;
             emit errorOccurred("Failed to retrieve file information: " + filename);
             return;
         }
@@ -161,6 +162,7 @@ void Client::acceptWorkerConnected() {
     numConnectedWorkers_++;
 
     if (numConnectedWorkers_ == MAX_WORKERS) {
+        workerErrorCount = 0;
         emit startDownloading();
         downloadTimer.start();
         clientState = State::DOWNLOADING;
@@ -171,7 +173,11 @@ void Client::acceptWorkerConnected() {
 void Client::acceptWorkerError() {
     clientState = State::CLIENT_IDLE;
 
-    emit errorOccurred("Worker failed\n");
+    workerErrorCount++;
+
+    if (workerErrorCount == 1) {
+        emit errorOccurred("Workers failed");
+    }
     destroyWorkers();
 
 }
@@ -187,6 +193,9 @@ void Client::acceptWorkerFinnished() {
 
         qint64 ms = downloadTimer.elapsed();
         qDebug() << "Download time: " << ms << "ms\n";
+
+        double speed = downloadSize * 1000.0 / (MAX_MESSAGE_LENGTH * ms);
+        qDebug() << "Average download speed: " << speed << "KiB/s\n";
 
         clientState = State::CLIENT_IDLE;
     }

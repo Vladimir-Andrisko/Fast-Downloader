@@ -61,6 +61,7 @@ private:
 
     int numConnectedWorkers_ = 0;
     int numFinnishedWorkers_ = 0;
+    int workerErrorCount = 0;
 
     QList<Worker*> workers_;
     QElapsedTimer downloadTimer;

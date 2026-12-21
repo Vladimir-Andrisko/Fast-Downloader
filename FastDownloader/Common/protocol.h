@@ -4,7 +4,7 @@
 #include <QByteArray>
 
 #define MAX_MESSAGE_LENGTH 1024
-static constexpr int MAX_WORKERS = 4;
+static constexpr int MAX_WORKERS = 8;
 
 #define SERVER_IP4_ADDRESS "127.0.0.1"
 #define SERVER_IP6_ADDRESS "::1"

@@ -23,8 +23,9 @@ signals:
 
 private:
     enum class State {CLIENT_CONNECTED, TRANSFERING, WAIT_ACK};
+
     static constexpr int ACK_TIMER_TIMEOUT_MS = 5000;
-    static constexpr qint64 BLOCK_SIZE = 1024;
+    static constexpr qint64 BLOCK_SIZE = MAX_MESSAGE_LENGTH;
     static constexpr int TRANSFER_DELAY_MS = 1000;
     static constexpr char DATABASE_DIR[] = "database";
 

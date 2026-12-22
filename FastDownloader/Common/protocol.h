@@ -3,31 +3,31 @@
 
 #include <QByteArray>
 
-#define MAX_MESSAGE_LENGTH 1024
-static constexpr int MAX_WORKERS = 8;
+#define MaxMessageLength 1024
+static constexpr int MaxWorkers = 8;
 
-#define SERVER_IP4_ADDRESS "127.0.0.1"
-#define SERVER_IP6_ADDRESS "::1"
-#define SERVER_PORT 27000
+#define ServerIPv4Address "127.0.0.1"
+#define ServerIPv6Address "::1"
+#define ServerPort 27000
 
-inline constexpr char LIST[] = "LIST";
-inline constexpr char LIST_RESPONSE[] = "LIST_RESPONSE";
-inline constexpr char GET[] = "GET";
-inline constexpr char DISCONNECT[] = "DISCONNECT";
-inline constexpr char ACK[] = "ACK";
-inline constexpr char DATA[] = "DATA";
+inline constexpr char List[] = "LIST";
+inline constexpr char ListResponse[] = "LIST_RESPONSE";
+inline constexpr char Get[] = "GET";
+inline constexpr char Disconnect[] = "DISCONNECT";
+inline constexpr char Ack[] = "ACK";
+inline constexpr char Data[] = "DATA";
 
-inline constexpr char SUCCESS = '+';
-inline constexpr char ERROR = '-';
+inline constexpr char Success = '+';
+inline constexpr char Error = '-';
 
-inline constexpr char DATA_DONE[] = "DATA\rdone\n";
-inline constexpr char DATA_ERROR[] = "DATA\rError\n";
+inline constexpr char DataDone[] = "DATA\rdone\n";
+inline constexpr char DataError[] = "DATA\rError\n";
 
-inline constexpr char SEPARATOR = '\r';
-inline constexpr char MSG_END = '\n';
+inline constexpr char Separator = '\r';
+inline constexpr char MessageEnd = '\n';
 
-inline QByteArray dataHeader(qint64 size) {
-    return QByteArray(DATA) + SEPARATOR + QByteArray::number(size) + MSG_END;
+inline QByteArray DataHeader(qint64 Size) {
+    return QByteArray(Data) + Separator + QByteArray::number(Size) + MessageEnd;
 }
 
 

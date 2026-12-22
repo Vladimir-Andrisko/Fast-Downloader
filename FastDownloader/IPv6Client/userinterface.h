@@ -10,28 +10,28 @@ class UserInterface : public QObject
 {
     Q_OBJECT
 public:
-    explicit UserInterface(QObject *parent = nullptr);
+    explicit UserInterface(QObject *Parent = nullptr);
     ~UserInterface();
-    void startInput();
+    void StartInput();
 
 signals:
-    void connectRequested();
-    void infoRequested();
-    void fileInfoRequested(const QString& filename);
-    void donwloadRequested(const QString& filename);
-    void quitRequested();
+    void ConnectRequested();
+    void InfoRequested();
+    void FileInfoRequested(const QString& FileName);
+    void DownloadRequested(const QString& FileName);
+    void QuitRequested();
 
 public slots:
-    void showConnected();
-    void showFileList(const QString& files);
-    void showFileInfo(const QString& filename, qint64 size);
-    void showDownloadFinished();
-    void showError(const QString& message);
+    void ShowConnected();
+    void ShowFileList(const QString& Files);
+    void ShowFileInfo(const QString& FileName, qint64 Size);
+    void ShowDownloadSuccess();
+    void ShowError(const QString& Message);
 
 private:
-    void processCommand(const QString& command);
+    void ProcessCommand(const QString& Command);
 
-    std::thread inputThread;
+    std::thread InputThread;
 };
 
 #endif // USERINTERFACE_H

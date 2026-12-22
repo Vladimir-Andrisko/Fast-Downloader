@@ -1,116 +1,116 @@
 #include "worker.h"
 
-Worker::Worker(const QString& filename, qint64 offset, qint64 size, QObject* parent) : QThread(parent) {
-    filename_ = filename;
-    offset_ = offset;
-    size_ = size;
+Worker::Worker(const QString& FileName, qint64 Offset, qint64 Size, QObject* Parent) : QThread(Parent) {
+    TargetFileName = FileName;
+    SegmentOffset = Offset;
+    SegmentSize = Size;
 }
 
 void Worker::run() {
-    QFile file(filename_);
+    QFile File(TargetFileName);
 
-    if (!file.open(QIODevice::ReadWrite) || !file.seek(offset_)) {
-        emit workerError();
+    if (!File.open(QIODevice::ReadWrite) || !File.seek(SegmentOffset)) {
+        emit WorkerError();
         return;
     }
 
-    QTcpSocket socket;
+    QTcpSocket Socket;
 
-    connect(&socket, &QTcpSocket::connected, &socket, [this](){
-        workerState = State::WORKER_READY;
-        emit workerConnected();
+    connect(&Socket, &QTcpSocket::connected, &Socket, [this](){
+        WorkerState = State::WorkerReady;
+        emit WorkerConnected();
     });
 
-    connect(&socket, &QTcpSocket::readyRead, &socket, [this, &socket, &file](){
-        parseMessage(socket, file);
+    connect(&Socket, &QTcpSocket::readyRead, &Socket, [this, &Socket, &File](){
+        ParseMessage(Socket, File);
     });
 
-    connect(&socket, &QTcpSocket::errorOccurred, &socket, [this](QAbstractSocket::SocketError){
-        emit workerError();
+    connect(&Socket, &QTcpSocket::errorOccurred, &Socket, [this](QAbstractSocket::SocketError){
+        emit WorkerError();
         quit();
     });
 
-    connect(this, &Worker::downloadRequested, &socket, [this, &socket](){
-        startWorking(socket);
+    connect(this, &Worker::DownloadRequested, &Socket, [this, &Socket](){
+        StartWorking(Socket);
     });
 
-    socket.connectToHost(SERVER_IP4_ADDRESS, SERVER_PORT, QIODeviceBase::ReadWrite);
+    Socket.connectToHost(ServerIPv4Address, ServerPort, QIODeviceBase::ReadWrite);
 
     exec();
 }
 
-void Worker::startWorking(QTcpSocket& socket) {
-    if (workerState != State::WORKER_READY) return;
+void Worker::StartWorking(QTcpSocket& Socket) {
+    if (WorkerState != State::WorkerReady) return;
 
-    QByteArray msg = QByteArray(GET) + SEPARATOR + filename_.toUtf8()
-                    + SEPARATOR + QByteArray::number(offset_) + SEPARATOR
-                     + QByteArray::number(size_) + MSG_END;
+    QByteArray Message = QByteArray(Get) + Separator + TargetFileName.toUtf8()
+                         + Separator + QByteArray::number(SegmentOffset) + Separator
+                         + QByteArray::number(SegmentSize) + MessageEnd;
 
-    workerState = State::WORKER_DOWNLOADING;
-    socket.write(encryptBytes(msg));
+    WorkerState = State::WorkerDownloading;
+    Socket.write(EncryptBytes(Message));
 }
 
-void Worker::parseMessage(QTcpSocket& socket, QFile& file) {
-    if (workerState != State::WORKER_DOWNLOADING) return;
+void Worker::ParseMessage(QTcpSocket& Socket, QFile& File) {
+    if (WorkerState != State::WorkerDownloading) return;
 
-    receiveBuffer_.append(socket.readAll());
+    ReceiveBuffer.append(Socket.readAll());
 
     while (true) {
-        if (expectedBlockSize_ == -1) {
-            int end = receiveBuffer_.indexOf('\n');
-            if (end == -1) return;
+        if (ExpectedBlockSize == -1) {
+            int End = ReceiveBuffer.indexOf('\n');
+            if (End == -1) return;
 
-            QByteArray header = decryptBytes(receiveBuffer_.left(end));
-            receiveBuffer_.remove(0, end + 1);
+            QByteArray Header = DecryptBytes(ReceiveBuffer.left(End));
+            ReceiveBuffer.remove(0, End + 1);
 
-            if (header == "data\rdone") {
-                if (receivedSize_ != size_ || !file.flush()) {
-                    emit workerError();
+            if (Header == "data\rdone") {
+                if (ReceivedSize != SegmentSize || !File.flush()) {
+                    emit WorkerError();
                 } else {
-                    emit workerFinnished();
+                    emit WorkerFinished();
                 }
 
-                socket.disconnectFromHost();
+                Socket.disconnectFromHost();
                 quit();
                 return;
             }
 
-            if (header == "data\rerror") {
-                emit workerError();
+            if (Header == "data\rerror") {
+                emit WorkerError();
                 quit();
                 return;
             }
 
-            QList<QByteArray> params = header.split('\r');
+            QList<QByteArray> Params = Header.split('\r');
 
-            bool ok;
-            qint64 blockSize = params[1].toLongLong(&ok);
+            bool Valid;
+            qint64 BlockSize = Params[1].toLongLong(&Valid);
 
-            if (!ok) {
-                emit workerError();
+            if (!Valid) {
+                emit WorkerError();
                 quit();
                 return;
             }
 
-            expectedBlockSize_ = blockSize;
+            ExpectedBlockSize = BlockSize;
         }
 
-        if (receiveBuffer_.size() < expectedBlockSize_)
+        if (ReceiveBuffer.size() < ExpectedBlockSize)
             return;
 
-        QByteArray data = decryptBytes(receiveBuffer_.left(expectedBlockSize_));
+        QByteArray BlockData = DecryptBytes(ReceiveBuffer.left(ExpectedBlockSize));
 
-        if (data.isEmpty() || data.size() > size_ - receivedSize_ || file.write(data) != data.size()) {
-            emit workerError();
+        if (BlockData.isEmpty() || BlockData.size() > SegmentSize - ReceivedSize || File.write(BlockData) != BlockData.size()) {
+            emit WorkerError();
             quit();
             return;
         }
 
-        receiveBuffer_.remove(0, expectedBlockSize_);
-        receivedSize_ += data.size();
-        expectedBlockSize_ = -1;
+        ReceiveBuffer.remove(0, ExpectedBlockSize);
+        ReceivedSize += BlockData.size();
+        ExpectedBlockSize = -1;
 
-        if (receivedSize_ < size_)
-            socket.write(encryptBytes(QByteArray(ACK) + MSG_END));
+        if (ReceivedSize < SegmentSize)
+            Socket.write(EncryptBytes(QByteArray(Ack) + MessageEnd));
     }
 }

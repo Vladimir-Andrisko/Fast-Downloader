@@ -1,215 +1,215 @@
 #include "client.h"
 
-Client::Client(QObject *parent) : QObject{parent} {
-    connect(&tcpSocket, SIGNAL(connected()), this, SLOT(connectionInit()));
-    connect(&tcpSocket, &QTcpSocket::errorOccurred, this, &Client::handleError);
+Client::Client(QObject *Parent) : QObject{Parent} {
+    connect(&TcpSocket, SIGNAL(connected()), this, SLOT(ConnectionInit()));
+    connect(&TcpSocket, &QTcpSocket::errorOccurred, this, &Client::HandleError);
 
 }
 
-void Client::connectToServer() {
-    clientState = State::CLIENT_CONNECTING;
-    tcpSocket.connectToHost(SERVER_IP6_ADDRESS, SERVER_PORT, QIODevice::ReadWrite, QAbstractSocket::IPv6Protocol);
+void Client::ConnectToServer() {
+    ClientState = State::ClientConnecting;
+    TcpSocket.connectToHost(ServerIPv6Address, ServerPort, QIODevice::ReadWrite, QAbstractSocket::IPv6Protocol);
 }
 
-void Client::handleError(QAbstractSocket::SocketError err) {
-    emit errorOccurred(QString("Socket error %1: %2")
-                           .arg(static_cast<int>(err))
-                           .arg(tcpSocket.errorString()));
+void Client::HandleError(QAbstractSocket::SocketError ErrorCode) {
+    emit ErrorOccurred(QString("Socket error %1: %2")
+                           .arg(static_cast<int>(ErrorCode))
+                           .arg(TcpSocket.errorString()));
 
-    if (clientState == State::CLIENT_CONNECTING) {
-        clientState = State::START;
+    if (ClientState == State::ClientConnecting) {
+        ClientState = State::Start;
     }
 }
 
-void Client::connectionInit() {
-    clientState = State::CLIENT_IDLE;
-    emit connected();
+void Client::ConnectionInit() {
+    ClientState = State::ClientIdle;
+    emit Connected();
 
-    connect(&tcpSocket, &QTcpSocket::readyRead, this, &Client::parseMessage);
+    connect(&TcpSocket, &QTcpSocket::readyRead, this, &Client::ParseMessage);
 }
 
-void Client::parseMessage() {
-    receiveBuffer.append(tcpSocket.readAll());
+void Client::ParseMessage() {
+    ReceiveBuffer.append(TcpSocket.readAll());
 
-    int end;
-    while ((end = receiveBuffer.indexOf('\n')) != -1) {
-        QByteArray msg = decryptBytes(receiveBuffer.left(end));
-        receiveBuffer.remove(0, end + 1);
+    int End;
+    while ((End = ReceiveBuffer.indexOf('\n')) != -1) {
+        QByteArray Message = DecryptBytes(ReceiveBuffer.left(End));
+        ReceiveBuffer.remove(0, End + 1);
 
-        switch (clientState) {
-        case State::CLIENT_IDLE:
-            parseClientConnectedMessages(msg);
+        switch (ClientState) {
+        case State::ClientIdle:
+            ParseListResponse(Message);
             break;
-        case State::DOWNLOADING:
+        case State::Downloading:
             break;
-        case State::WAIT_WORKERS:
+        case State::WaitWorkers:
             break;
-        case State::START:
+        case State::Start:
             break;
-        case State::CLIENT_CONNECTING:
+        case State::ClientConnecting:
             break;
         }
     }
 
 }
 
-void Client::listInfo() {
-    if (clientState != State::CLIENT_IDLE) return;
+void Client::ListInfo() {
+    if (ClientState != State::ClientIdle) return;
 
-    QByteArray msg = QByteArray(LIST) + SEPARATOR + "all" + MSG_END;
-    tcpSocket.write(encryptBytes(msg));
+    QByteArray Message = QByteArray(List) + Separator + "all" + MessageEnd;
+    TcpSocket.write(EncryptBytes(Message));
 }
 
-void Client::listFile(const QString& filename) {
-    if (clientState != State::CLIENT_IDLE) return;
+void Client::ListFile(const QString& FileName) {
+    if (ClientState != State::ClientIdle) return;
 
-    QByteArray msg = QByteArray(LIST) + SEPARATOR + filename.toUtf8() + MSG_END;
-    tcpSocket.write(encryptBytes(msg));
+    QByteArray Message = QByteArray(List) + Separator + FileName.toUtf8() + MessageEnd;
+    TcpSocket.write(EncryptBytes(Message));
 }
 
-void Client::download(const QString& filename) {
-    if (clientState != State::CLIENT_IDLE) return;
+void Client::Download(const QString& FileName) {
+    if (ClientState != State::ClientIdle) return;
 
 
-    QByteArray msg = QByteArray(LIST) + SEPARATOR + filename.toUtf8() + MSG_END;
-    downloadPending = true;
-    tcpSocket.write(encryptBytes(msg));
+    QByteArray Message = QByteArray(List) + Separator + FileName.toUtf8() + MessageEnd;
+    DownloadPending = true;
+    TcpSocket.write(EncryptBytes(Message));
 }
 
-void Client::quit() {
-    if (clientState != State::CLIENT_IDLE) {
+void Client::Quit() {
+    if (ClientState != State::ClientIdle) {
         return;
     }
 
 }
 
-void Client::parseClientConnectedMessages(const QByteArray& msg) {
-    QList<QByteArray> params = msg.split('\r');
+void Client::ParseListResponse(const QByteArray& Message) {
+    QList<QByteArray> Params = Message.split('\r');
 
-    if (params[2] == "all") {
-        if (params[1] == QByteArray(1, ERROR)) {
-            emit errorOccurred("Failed to retrieve file list.");
+    if (Params[2] == "all") {
+        if (Params[1] == QByteArray(1, Error)) {
+            emit ErrorOccurred("Failed to retrieve file list.");
             return;
         }
 
-        QStringList files;
+        QStringList Files;
 
-        for (int i = 3; i < params.size(); i++) {
-            files.append(QString::fromUtf8(params[i]));
+        for (int Index = 3; Index < Params.size(); Index++) {
+            Files.append(QString::fromUtf8(Params[Index]));
         }
 
-        emit signalFileList(files.join("\n"));
+        emit SignalFileList(Files.join("\n"));
 
     } else {
-        QString filename = QString::fromUtf8(params[2]);
+        QString FileName = QString::fromUtf8(Params[2]);
 
-        if (params[1] == QByteArray(1, ERROR)) {
-            downloadPending = false;
-            emit errorOccurred("Failed to retrieve file information: " + filename);
+        if (Params[1] == QByteArray(1, Error)) {
+            DownloadPending = false;
+            emit ErrorOccurred("Failed to retrieve file information: " + FileName);
             return;
         }
 
-        qint64 size = params[3].toLongLong();
+        qint64 Size = Params[3].toLongLong();
 
-        if (downloadPending) {
-            downloadPending = false;
-            downloadSize = size;
-            downloadFileName = filename;
+        if (DownloadPending) {
+            DownloadPending = false;
+            DownloadSize = Size;
+            DownloadFileName = FileName;
 
-            clientState = State::WAIT_WORKERS;
-            createWorkers();
+            ClientState = State::WaitWorkers;
+            CreateWorkers();
         } else {
-            emit signalFileInfo(filename, size);
+            emit SignalFileInfo(FileName, Size);
         }
     }
 }
 
-void Client::createWorkers() {
-    const qint64 segmentSize = downloadSize / MAX_WORKERS;
+void Client::CreateWorkers() {
+    const qint64 SegmentSize = DownloadSize / MaxWorkers;
 
-    numConnectedWorkers_ = 0;
-    numFinnishedWorkers_ = 0;
+    ConnectedWorkers = 0;
+    FinishedWorkers = 0;
 
-    QFile file(downloadFileName);
+    QFile File(DownloadFileName);
 
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || !file.resize(downloadSize)) {
-        emit errorOccurred("Cannot create output file!\n");
-        clientState = State::CLIENT_IDLE;
+    if (!File.open(QIODevice::WriteOnly | QIODevice::Truncate) || !File.resize(DownloadSize)) {
+        emit ErrorOccurred("Cannot create output file!\n");
+        ClientState = State::ClientIdle;
         return;
     }
 
-    file.close();
+    File.close();
 
-    for (int i = 0; i < MAX_WORKERS; i++) {
-        qint64 offset = i * segmentSize;
+    for (int Index = 0; Index < MaxWorkers; Index++) {
+        qint64 Offset = Index * SegmentSize;
 
-        qint64 size = (i == MAX_WORKERS-1) ? downloadSize - offset : segmentSize;
-        Worker* worker = new Worker(downloadFileName, offset, size, this);
+        qint64 Size = (Index == MaxWorkers-1) ? DownloadSize - Offset : SegmentSize;
+        Worker* NewWorker = new Worker(DownloadFileName, Offset, Size, this);
 
-        connect(worker, &Worker::workerConnected, this, &Client::acceptWorkerConnected);
-        connect(worker, &Worker::workerError, this, &Client::acceptWorkerError);
-        connect(worker, &Worker::workerFinnished, this, &Client::acceptWorkerFinnished);
-        connect(this, &Client::startDownloading, worker, &Worker::downloadRequested);
+        connect(NewWorker, &Worker::WorkerConnected, this, &Client::OnWorkerConnected);
+        connect(NewWorker, &Worker::WorkerError, this, &Client::OnWorkerError);
+        connect(NewWorker, &Worker::WorkerFinished, this, &Client::OnWorkerFinished);
+        connect(this, &Client::StartDownloading, NewWorker, &Worker::DownloadRequested);
 
-        workers_.append(worker);
-        worker->start();
+        Workers.append(NewWorker);
+        NewWorker->start();
     }
 }
 
-void Client::acceptWorkerConnected() {
-    if (clientState != State::WAIT_WORKERS) return;
+void Client::OnWorkerConnected() {
+    if (ClientState != State::WaitWorkers) return;
 
-    numConnectedWorkers_++;
+    ConnectedWorkers++;
 
-    if (numConnectedWorkers_ == MAX_WORKERS) {
-        workerErrorCount = 0;
-        emit startDownloading();
-        downloadTimer.start();
-        clientState = State::DOWNLOADING;
+    if (ConnectedWorkers == MaxWorkers) {
+        WorkerErrorCount = 0;
+        emit StartDownloading();
+        DownloadTimer.start();
+        ClientState = State::Downloading;
     }
 
 }
 
-void Client::acceptWorkerError() {
-    clientState = State::CLIENT_IDLE;
+void Client::OnWorkerError() {
+    ClientState = State::ClientIdle;
 
-    workerErrorCount++;
+    WorkerErrorCount++;
 
-    if (workerErrorCount == 1) {
-        emit errorOccurred("Workers failed");
+    if (WorkerErrorCount == 1) {
+        emit ErrorOccurred("Workers failed");
     }
-    destroyWorkers();
+    DestroyWorkers();
 
 }
 
-void Client::acceptWorkerFinnished() {
-    if (clientState != State::DOWNLOADING) return;
+void Client::OnWorkerFinished() {
+    if (ClientState != State::Downloading) return;
 
-    numFinnishedWorkers_++;
+    FinishedWorkers++;
 
-    if (numFinnishedWorkers_ == MAX_WORKERS) {
-        destroyWorkers();
-        emit signalDownloadFinished();
+    if (FinishedWorkers == MaxWorkers) {
+        DestroyWorkers();
+        emit DownloadFinished();
 
-        qint64 ms = downloadTimer.elapsed();
-        qDebug() << "Download time: " << ms << "ms\n";
+        qint64 ElapsedMs = DownloadTimer.elapsed();
+        qDebug() << "Download time: " << ElapsedMs << "ms\n";
 
-        double speed = downloadSize * 1000.0 / (MAX_MESSAGE_LENGTH * ms);
-        qDebug() << "Average download speed: " << speed << "KiB/s\n";
+        double Speed = DownloadSize * 1000.0 / (MaxMessageLength * ElapsedMs);
+        qDebug() << "Average download speed: " << Speed << "KiB/s\n";
 
-        clientState = State::CLIENT_IDLE;
+        ClientState = State::ClientIdle;
     }
 }
 
-void Client::destroyWorkers() {
-    for (Worker* worker : workers_) {
-        worker->quit();
+void Client::DestroyWorkers() {
+    for (Worker* CurrentWorker : Workers) {
+        CurrentWorker->quit();
     }
 
-    for (Worker* worker : workers_) {
-        worker->wait();
-        worker->deleteLater();
+    for (Worker* CurrentWorker : Workers) {
+        CurrentWorker->wait();
+        CurrentWorker->deleteLater();
     }
 
-    workers_.clear();
+    Workers.clear();
 }

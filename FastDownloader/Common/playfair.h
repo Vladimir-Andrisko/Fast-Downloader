@@ -4,7 +4,7 @@
 #include <QString>
 
 // key: vlado guser
-inline constexpr char key[25] = {
+inline constexpr char Key[25] = {
     'v', 'l', 'a', 'd', 'o',
     'g', 'u', 's', 'e', 'r',
     'k', 'c', 'm', 'n', 'x',
@@ -12,19 +12,19 @@ inline constexpr char key[25] = {
     'z', 'y', 'f', 'h', 'p'
 };
 
-void encrypt(QString& msg);
-void decrypt(QString& msg);
+void Encrypt(QString& Message);
+void Decrypt(QString& Message);
 
-inline QByteArray encryptBytes(const QByteArray& data) {
-    QString msg = QString::fromLatin1(data);
-    encrypt(msg);
-    return msg.toLatin1();
+inline QByteArray EncryptBytes(const QByteArray& Bytes) {
+    QString Message = QString::fromLatin1(Bytes);
+    Encrypt(Message);
+    return Message.toLatin1();
 }
 
-inline QByteArray decryptBytes(const QByteArray& data) {
-    QString msg = QString::fromLatin1(data);
-    decrypt(msg);
-    return msg.toLatin1();
+inline QByteArray DecryptBytes(const QByteArray& Bytes) {
+    QString Message = QString::fromLatin1(Bytes);
+    Decrypt(Message);
+    return Message.toLatin1();
 }
 
 #endif

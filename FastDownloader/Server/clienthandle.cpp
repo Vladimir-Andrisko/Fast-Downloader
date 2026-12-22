@@ -1,40 +1,40 @@
 #include "clienthandle.h"
 
-ClientHandle::ClientHandle(qintptr socketDescriptor, QObject *parent) : QThread(parent) {
-    this->socketDescriptor_ = socketDescriptor;
+ClientHandle::ClientHandle(qintptr Descriptor, QObject *Parent) : QThread(Parent) {
+    this->SocketDescriptor = Descriptor;
 }
 
 void ClientHandle::run() {
-    QTcpSocket socket;
+    QTcpSocket Socket;
 
-    if (!socket.setSocketDescriptor(socketDescriptor_)) {
-        emit error(socket.error());
+    if (!Socket.setSocketDescriptor(SocketDescriptor)) {
+        emit SocketErrorOccurred(Socket.error());
         return;
     }
 
     qDebug() << "Client "
-             << socket.peerAddress().toString()
-             << ":" << socket.peerPort()
+             << Socket.peerAddress().toString()
+             << ":" << Socket.peerPort()
              << " on thread: "
              << QThread::currentThreadId();
 
-    transferFile = new QFile(&socket);
+    TransferFile = new QFile(&Socket);
 
-    ackTimer = new QTimer(&socket);
-    ackTimer->setSingleShot(true);
+    AckTimer = new QTimer(&Socket);
+    AckTimer->setSingleShot(true);
 
-    connect(ackTimer, &QTimer::timeout, &socket, [this, &socket]() {
-        handleWaitAck(socket, {}, true);
+    connect(AckTimer, &QTimer::timeout, &Socket, [this, &Socket]() {
+        HandleWaitAck(Socket, {}, true);
     });
 
-    connect(&socket, &QTcpSocket::readyRead, &socket, [this, &socket](){
-        msgHandle(socket);
+    connect(&Socket, &QTcpSocket::readyRead, &Socket, [this, &Socket](){
+        HandleMessage(Socket);
     });
 
-    connect(&socket, &QTcpSocket::disconnected, &socket, [this, &socket]() {
+    connect(&Socket, &QTcpSocket::disconnected, &Socket, [this, &Socket]() {
         qDebug() << "Client: "
-                 << socket.peerAddress().toString()
-                 << ":" << socket.peerPort()
+                 << Socket.peerAddress().toString()
+                 << ":" << Socket.peerPort()
                  << " disconnected!\n";
         quit();
     });
@@ -42,172 +42,172 @@ void ClientHandle::run() {
     exec();
 }
 
-void ClientHandle::msgHandle(QTcpSocket& socket) {
-    receiveBuffer.append(socket.readAll());
+void ClientHandle::HandleMessage(QTcpSocket& Socket) {
+    ReceiveBuffer.append(Socket.readAll());
 
-    qsizetype pos;
+    qsizetype Position;
 
-    while ((pos = receiveBuffer.indexOf('\n')) != -1) {
-        QByteArray message = decryptBytes(receiveBuffer.left(pos));
-        receiveBuffer.remove(0, pos + 1);
+    while ((Position = ReceiveBuffer.indexOf('\n')) != -1) {
+        QByteArray Message = DecryptBytes(ReceiveBuffer.left(Position));
+        ReceiveBuffer.remove(0, Position + 1);
 
-        switch (clientState) {
-            case State::CLIENT_CONNECTED:
-                parseMessage(socket, message);
+        switch (ClientState) {
+        case State::ClientConnected:
+            ParseMessage(Socket, Message);
 
-                if (clientState == State::TRANSFERING)
-                    handleTransfering(socket);
-                break;
+            if (ClientState == State::Transferring)
+                HandleTransfer(Socket);
+            break;
 
-            case State::TRANSFERING:
-                handleTransfering(socket);
-                break;
+        case State::Transferring:
+            HandleTransfer(Socket);
+            break;
 
-            case State::WAIT_ACK:
-                handleWaitAck(socket, message, false);
+        case State::WaitAck:
+            HandleWaitAck(Socket, Message, false);
 
-                if (clientState == State::TRANSFERING) {
-                    QTimer::singleShot(TRANSFER_DELAY_MS, &socket, [this, &socket]() {
-                        if (clientState == State::TRANSFERING)
-                            handleTransfering(socket);
-                    });
-                }
-                break;
+            if (ClientState == State::Transferring) {
+                QTimer::singleShot(TransferDelayMs, &Socket, [this, &Socket]() {
+                    if (ClientState == State::Transferring)
+                        HandleTransfer(Socket);
+                });
+            }
+            break;
         }
     }
 }
 
-void ClientHandle::parseMessage(QTcpSocket& socket, const QByteArray& msg) {
-    QList<QByteArray> params = msg.split('\r');
-    params[0] = params[0].toUpper();
+void ClientHandle::ParseMessage(QTcpSocket& Socket, const QByteArray& Message) {
+    QList<QByteArray> Params = Message.split('\r');
+    Params[0] = Params[0].toUpper();
 
     // List (all) and List (file)
-    if (params[0] == LIST && params.size() == 2) {
-        if (params[1] == "all") {
-            sendFileList(socket);
+    if (Params[0] == List && Params.size() == 2) {
+        if (Params[1] == "all") {
+            SendFileList(Socket);
         } else {
-            QString filename = QString::fromUtf8(params[1]);
-            sendFileInfo(socket, filename);
+            QString FileName = QString::fromUtf8(Params[1]);
+            SendFileInfo(Socket, FileName);
         }
     }
     // Get (file, seg, size)
-    else if (params[0] == GET && params.size() == 4) {
+    else if (Params[0] == Get && Params.size() == 4) {
 
-        QString filename = QString::fromUtf8(params[1]);
+        QString FileName = QString::fromUtf8(Params[1]);
 
-        bool okSegment, okSize;
-        qint64 segment = params[2].toLongLong(&okSegment);
-        qint64 size = params[3].toLongLong(&okSize);
+        bool ValidSegment, ValidSize;
+        qint64 Segment = Params[2].toLongLong(&ValidSegment);
+        qint64 Size = Params[3].toLongLong(&ValidSize);
 
-        if (!okSegment || !okSize || segment < 0 || size <= 0) {
+        if (!ValidSegment || !ValidSize || Segment < 0 || Size <= 0) {
             qDebug() << "Invalid arguments for downlaod: \n";
-            socket.write(encryptBytes(DATA_ERROR));
+            Socket.write(EncryptBytes(DataError));
             return;
         }
 
-        if (getData(filename, segment)) {
-            remainingSize = size;
-            clientState = State::TRANSFERING;
+        if (GetData(FileName, Segment)) {
+            RemainingSize = Size;
+            ClientState = State::Transferring;
         } else {
-            qDebug() << "Error opening: " << filename << " file\n";
-            socket.write(encryptBytes(DATA_ERROR));
+            qDebug() << "Error opening: " << FileName << " file\n";
+            Socket.write(EncryptBytes(DataError));
         }
 
-    } else if (params[0] == DISCONNECT && params.size() == 1) {
-        socket.disconnectFromHost();
+    } else if (Params[0] == Disconnect && Params.size() == 1) {
+        Socket.disconnectFromHost();
     }
 }
 
-void ClientHandle::handleTransfering(QTcpSocket& socket) {
+void ClientHandle::HandleTransfer(QTcpSocket& Socket) {
 
 
-    qint64 size = qMin(remainingSize, BLOCK_SIZE);
-    QByteArray data = transferFile->read(size);
+    qint64 Size = qMin(RemainingSize, BlockSize);
+    QByteArray BlockData = TransferFile->read(Size);
 
-    QByteArray encryptedData = encryptBytes(data);
+    QByteArray EncryptedData = EncryptBytes(BlockData);
 
-    socket.write(encryptBytes(dataHeader(encryptedData.size())));
-    socket.write(encryptedData);
+    Socket.write(EncryptBytes(DataHeader(EncryptedData.size())));
+    Socket.write(EncryptedData);
 
-    remainingSize -= data.size();
+    RemainingSize -= BlockData.size();
 
-    if (remainingSize == 0) {
+    if (RemainingSize == 0) {
 
-        socket.write(encryptBytes(DATA_DONE));
-        transferFile->close();
-        clientState = State::CLIENT_CONNECTED;
+        Socket.write(EncryptBytes(DataDone));
+        TransferFile->close();
+        ClientState = State::ClientConnected;
 
     } else {
 
-        clientState = State::WAIT_ACK;
-        ackTimer->start(ACK_TIMER_TIMEOUT_MS);
+        ClientState = State::WaitAck;
+        AckTimer->start(AckTimeoutMs);
     }
 }
 
-void ClientHandle::handleWaitAck(QTcpSocket& socket, const QByteArray& message, bool timeout) {
+void ClientHandle::HandleWaitAck(QTcpSocket& Socket, const QByteArray& Message, bool Timeout) {
 
-    if (timeout) {
-        ackTimer->stop();
+    if (Timeout) {
+        AckTimer->stop();
 
-        socket.write(encryptBytes(DATA_ERROR));
+        Socket.write(EncryptBytes(DataError));
 
-        transferFile->close();
-        clientState = State::CLIENT_CONNECTED;
+        TransferFile->close();
+        ClientState = State::ClientConnected;
 
-    } else if (message.toUpper() == ACK) {
-        ackTimer->stop();
-        clientState = State::TRANSFERING;
+    } else if (Message.toUpper() == Ack) {
+        AckTimer->stop();
+        ClientState = State::Transferring;
     }
 }
 
-void ClientHandle::sendFileList(QTcpSocket& socket) {
-    QDir database_dir(DATABASE_DIR);
+void ClientHandle::SendFileList(QTcpSocket& Socket) {
+    QDir DatabaseDir(DatabasePath);
 
-    QByteArray response = QByteArray(LIST_RESPONSE) + SEPARATOR;
+    QByteArray Response = QByteArray(ListResponse) + Separator;
 
-    if (!database_dir.exists()) {
-        response += ERROR;
-        response += "\rall\n";
-        socket.write(encryptBytes(response));
+    if (!DatabaseDir.exists()) {
+        Response += Error;
+        Response += "\rall\n";
+        Socket.write(EncryptBytes(Response));
         return;
     }
 
-    const QStringList files = database_dir.entryList(QDir::Files);
+    const QStringList Files = DatabaseDir.entryList(QDir::Files);
 
-    response += SUCCESS;
-    response += "\rall";
+    Response += Success;
+    Response += "\rall";
 
-    for (const QString& filename : files) {
-        response += SEPARATOR;
-        response += filename.toUtf8();
+    for (const QString& FileName : Files) {
+        Response += Separator;
+        Response += FileName.toUtf8();
     }
 
-    response += MSG_END;
-    socket.write(encryptBytes(response));
+    Response += MessageEnd;
+    Socket.write(EncryptBytes(Response));
 }
 
-void ClientHandle::sendFileInfo(QTcpSocket& socket, const QString& filename) {
-    QDir database_dir(DATABASE_DIR);
-    QFileInfo file(database_dir.filePath(filename));
+void ClientHandle::SendFileInfo(QTcpSocket& Socket, const QString& FileName) {
+    QDir DatabaseDir(DatabasePath);
+    QFileInfo File(DatabaseDir.filePath(FileName));
 
-    QByteArray response = QByteArray(LIST_RESPONSE) + SEPARATOR;
+    QByteArray Response = QByteArray(ListResponse) + Separator;
 
-    if (!file.exists() || !file.isFile() || !file.isReadable()) {
-        response += ERROR;
-        response += SEPARATOR;
-        response += filename.toUtf8();
-        response += MSG_END;
+    if (!File.exists() || !File.isFile() || !File.isReadable()) {
+        Response += Error;
+        Response += Separator;
+        Response += FileName.toUtf8();
+        Response += MessageEnd;
 
-        socket.write(encryptBytes(response));
+        Socket.write(EncryptBytes(Response));
         return;
     }
 
-    response += SUCCESS;
-    response += SEPARATOR;
-    response += filename.toUtf8();
-    response += SEPARATOR;
-    response += QByteArray::number(file.size());
-    response += MSG_END;
+    Response += Success;
+    Response += Separator;
+    Response += FileName.toUtf8();
+    Response += Separator;
+    Response += QByteArray::number(File.size());
+    Response += MessageEnd;
 
-    socket.write(encryptBytes(response));
+    Socket.write(EncryptBytes(Response));
 }

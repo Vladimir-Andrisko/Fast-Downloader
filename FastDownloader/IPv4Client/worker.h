@@ -13,35 +13,35 @@ class Worker : public QThread
 {
     Q_OBJECT
 public:
-    explicit Worker(const QString& filename, qint64 offset, qint64 size, QObject* parent = nullptr);
+    explicit Worker(const QString& FileName, qint64 Offset, qint64 Size, QObject* Parent = nullptr);
 
     void run() override;
 
 signals:
-    void workerConnected();
-    void workerError();
-    void workerFinnished();
+    void WorkerConnected();
+    void WorkerError();
+    void WorkerFinished();
 
-    void downloadRequested();
+    void DownloadRequested();
 
 private slots:
-    void parseMessage(QTcpSocket& socket, QFile& file);
+    void ParseMessage(QTcpSocket& Socket, QFile& File);
 
 private:
-    void startWorking(QTcpSocket& socket);
+    void StartWorking(QTcpSocket& Socket);
 
 private:
-    enum class State {WORKER_CONNECTING, WORKER_READY, WORKER_DOWNLOADING};
+    enum class State {WorkerConnecting, WorkerReady, WorkerDownloading};
 
-    QString filename_;
-    qint64 offset_;
-    qint64 size_;
+    QString TargetFileName;
+    qint64 SegmentOffset;
+    qint64 SegmentSize;
 
-    QByteArray receiveBuffer_;
-    qint64 expectedBlockSize_ = -1;
-    qint64 receivedSize_ = 0;
+    QByteArray ReceiveBuffer;
+    qint64 ExpectedBlockSize = -1;
+    qint64 ReceivedSize = 0;
 
-    State workerState = State::WORKER_CONNECTING;
+    State WorkerState = State::WorkerConnecting;
 };
 
 #endif // WORKER_H

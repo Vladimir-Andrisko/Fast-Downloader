@@ -1,49 +1,49 @@
 #include "server.h"
 
-Server::Server(QObject *parent) : QTcpServer(parent) {
+Server::Server(QObject *Parent) : QTcpServer(Parent) {
 
 }
 
 Server::~Server() {
-    stopServer();
+    StopServer();
     qDebug() << "Closing server.\n";
 }
 
-void Server::incomingConnection(qintptr socketDescriptor) {
-    ClientHandle* thread = new ClientHandle(socketDescriptor, this);
+void Server::incomingConnection(qintptr SocketDescriptor) {
+    ClientHandle* Thread = new ClientHandle(SocketDescriptor, this);
 
-    clientThreads.insert(thread);
+    ClientThreads.insert(Thread);
 
-    connect(thread, &QThread::finished, this, [this, thread](){
-        clientThreads.remove(thread);
-        thread->deleteLater();
+    connect(Thread, &QThread::finished, this, [this, Thread](){
+        ClientThreads.remove(Thread);
+        Thread->deleteLater();
     });
 
-    thread->start();
+    Thread->start();
 }
 
-bool Server::startServer() {
-    bool status = listen(QHostAddress::Any, SERVER_PORT);
+bool Server::StartServer() {
+    bool Status = listen(QHostAddress::Any, ServerPort);
 
-    if (status == true) {
-        qDebug() << "Server started. Server now listening on port " << QString::number(SERVER_PORT);
+    if (Status == true) {
+        qDebug() << "Server started. Server now listening on port " << QString::number(ServerPort);
     } else {
         qDebug() << "Server Start failure:" << errorString();
     }
 
-    return status;
+    return Status;
 }
 
-void Server::stopServer() {
+void Server::StopServer() {
     close();
 
-    const auto threads = clientThreads.values();
+    const auto Threads = ClientThreads.values();
 
-    for (ClientHandle* thread : threads) {
-        thread->quit();
+    for (ClientHandle* Thread : Threads) {
+        Thread->quit();
     }
 
-    for (ClientHandle* thread : threads) {
-        thread->wait();
+    for (ClientHandle* Thread : Threads) {
+        Thread->wait();
     }
 }

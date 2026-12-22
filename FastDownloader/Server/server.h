@@ -12,17 +12,17 @@ class Server : public QTcpServer
 {
     Q_OBJECT
 public:
-    explicit Server(QObject *parent = nullptr);
+    explicit Server(QObject *Parent = nullptr);
     ~Server();
 
-    bool startServer();
-    void stopServer();
+    bool StartServer();
+    void StopServer();
 
 private slots:
 
 private:
-    void incomingConnection(qintptr socketDescriptor) override;
-    QSet<ClientHandle*> clientThreads;
+    void incomingConnection(qintptr SocketDescriptor) override;
+    QSet<ClientHandle*> ClientThreads;
 
 signals:
 };

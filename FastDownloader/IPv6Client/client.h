@@ -15,56 +15,56 @@ class Client : public QObject
 {
     Q_OBJECT
 public:
-    explicit Client(QObject *parent = nullptr);
+    explicit Client(QObject *Parent = nullptr);
 
 signals:
-    void connected();
-    void errorOccurred(const QString& message);
-    void signalFileList(const QString& files);
-    void signalFileInfo(const QString& filename, qint64 size);
-    void signalDownloadFinished();
+    void Connected();
+    void ErrorOccurred(const QString& Message);
+    void SignalFileList(const QString& Files);
+    void SignalFileInfo(const QString& FileName, qint64 Size);
+    void DownloadFinished();
 
-    void startDownloading();
+    void StartDownloading();
 
 public slots:
-    void connectToServer();
-    void listInfo();
-    void listFile(const QString& filename);
-    void download(const QString& filename);
-    void quit();
+    void ConnectToServer();
+    void ListInfo();
+    void ListFile(const QString& FileName);
+    void Download(const QString& FileName);
+    void Quit();
 
-    void acceptWorkerConnected();
-    void acceptWorkerError();
-    void acceptWorkerFinnished();
+    void OnWorkerConnected();
+    void OnWorkerError();
+    void OnWorkerFinished();
 
 private slots:
-    void connectionInit();
-    void handleError(QAbstractSocket::SocketError err);
+    void ConnectionInit();
+    void HandleError(QAbstractSocket::SocketError ErrorCode);
 
-    void parseMessage();
-
-private:
-    void parseClientConnectedMessages(const QByteArray& msg);
-    void createWorkers();
-    void destroyWorkers();
+    void ParseMessage();
 
 private:
-    enum class State {START, CLIENT_CONNECTING, CLIENT_IDLE, WAIT_WORKERS, DOWNLOADING};
-    State clientState = State::START;
+    void ParseListResponse(const QByteArray& Message);
+    void CreateWorkers();
+    void DestroyWorkers();
 
-    QTcpSocket tcpSocket;
-    QByteArray receiveBuffer;
+private:
+    enum class State {Start, ClientConnecting, ClientIdle, WaitWorkers, Downloading};
+    State ClientState = State::Start;
 
-    bool downloadPending = false;
-    QString downloadFileName;
-    qint64 downloadSize = 0;
+    QTcpSocket TcpSocket;
+    QByteArray ReceiveBuffer;
 
-    int numConnectedWorkers_ = 0;
-    int numFinnishedWorkers_ = 0;
-    int workerErrorCount = 0;
+    bool DownloadPending = false;
+    QString DownloadFileName;
+    qint64 DownloadSize = 0;
 
-    QList<Worker*> workers_;
-    QElapsedTimer downloadTimer;
+    int ConnectedWorkers = 0;
+    int FinishedWorkers = 0;
+    int WorkerErrorCount = 0;
+
+    QList<Worker*> Workers;
+    QElapsedTimer DownloadTimer;
 };
 
 #endif // CLIENT_H

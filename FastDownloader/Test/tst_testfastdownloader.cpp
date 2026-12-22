@@ -16,100 +16,100 @@ class TestFastDownloader : public QObject
 {
     Q_OBJECT
 
-    static constexpr bool ENABLE_STEP = false;
+    static constexpr bool EnableStep = false;
 
-    std::unique_ptr<QTemporaryDir> folder;
-    QProcess server, ipv4, ipv6;
-    QByteArray expected;
+    std::unique_ptr<QTemporaryDir> Folder;
+    QProcess Server, IPv4, IPv6;
+    QByteArray Expected;
 
-    const QRegularExpression missing{R"((?i)failed to retrieve file information|file (?:was )?not found|no such file|does not exist|error[^\r\n]*absent\.txt)"};
-    const QRegularExpression lost{R"((?i)disconnect|connection (?:was )?(?:lost|closed|reset)|remote host closed|download (?:failed|aborted|interrupted)|error:)"};
-    const QRegularExpression success{R"((?i)download (?:completed|finished|successful))"};
+    const QRegularExpression MissingPattern{R"((?i)failed to retrieve file information|file (?:was )?not found|no such file|does not exist|error[^\r\n]*absent\.txt)"};
+    const QRegularExpression LostPattern{R"((?i)disconnect|connection (?:was )?(?:lost|closed|reset)|remote host closed|download (?:failed|aborted|interrupted)|error:)"};
+    const QRegularExpression SuccessPattern{R"((?i)download (?:completed|finished|successful))"};
 
-    static QString output(QProcess &process) {
-        return QString::fromLocal8Bit(process.peek(128 * 1024));
+    static QString Output(QProcess &Process) {
+        return QString::fromLocal8Bit(Process.peek(128 * 1024));
     }
 
-    static void step(const char *action) {
-        if (!ENABLE_STEP)
+    static void Step(const char *Action) {
+        if (!EnableStep)
             return;
 
-        std::cout << "[Enter] " << action << std::endl;
-        std::string line;
-        std::getline(std::cin, line);
+        std::cout << "[Enter] " << Action << std::endl;
+        std::string Line;
+        std::getline(std::cin, Line);
     }
 
     // dumps the output buffer, then types given command on stdin.
-    static bool sendCommand(QProcess &client, const QByteArray &command, bool pause = true) {
-        if (client.state() != QProcess::Running)
+    static bool SendCommand(QProcess &Client, const QByteArray &Command, bool Pause = true) {
+        if (Client.state() != QProcess::Running)
             return false;
 
-        const QByteArray previous = client.readAll();
+        const QByteArray PreviousOutput = Client.readAll();
 
-        if (!previous.isEmpty())
-            qInfo().noquote() << previous;
+        if (!PreviousOutput.isEmpty())
+            qInfo().noquote() << PreviousOutput;
 
-        qInfo().noquote() << QFileInfo(client.program()).baseName() << ">" << command;
+        qInfo().noquote() << QFileInfo(Client.program()).baseName() << ">" << Command;
 
-        if (pause)
-            step("Send command");
+        if (Pause)
+            Step("Send command");
 
-        return client.write(command + '\n') == command.size() + 1;
+        return Client.write(Command + '\n') == Command.size() + 1;
     }
 
-    bool startProgram(QProcess &process, const QString &name, const QString &workDir) {
-        QDir root(QCoreApplication::applicationDirPath());
-        const QString config = root.dirName();
+    bool StartProgram(QProcess &Process, const QString &Name, const QString &WorkDir) {
+        QDir Root(QCoreApplication::applicationDirPath());
+        const QString BuildConfig = Root.dirName();
 
-        if (!root.cdUp() || !root.cdUp())
+        if (!Root.cdUp() || !Root.cdUp())
             return false;
 
-        const QString path = root.filePath(name + "/" + config + "/" + name + ".exe");
-        process.setWorkingDirectory(workDir);
-        process.setProcessChannelMode(QProcess::MergedChannels);
-        process.start(path);
+        const QString Path = Root.filePath(Name + "/" + BuildConfig + "/" + Name + ".exe");
+        Process.setWorkingDirectory(WorkDir);
+        Process.setProcessChannelMode(QProcess::MergedChannels);
+        Process.start(Path);
 
-        if (process.waitForStarted(3000))
+        if (Process.waitForStarted(3000))
             return true;
 
-        qWarning().noquote() << path << process.errorString();
+        qWarning().noquote() << Path << Process.errorString();
         return false;
     }
 
-    static bool writeFile(const QString &path, const QByteArray &data) {
-        QFile file(path);
-        return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.flush();
+    static bool WriteTestFile(const QString &Path, const QByteArray &Data) {
+        QFile File(Path);
+        return File.open(QIODevice::WriteOnly) && File.write(Data) == Data.size() && File.flush();
     }
 
-    static QString findFile(const QProcess &client, const QString &name) {
-        QDirIterator files(client.workingDirectory(), QStringList{name}, QDir::Files, QDirIterator::Subdirectories);
-        return files.hasNext() ? files.next() : QString();
+    static QString FindFile(const QProcess &Client, const QString &Name) {
+        QDirIterator Files(Client.workingDirectory(), QStringList{Name}, QDir::Files, QDirIterator::Subdirectories);
+        return Files.hasNext() ? Files.next() : QString();
     }
 
-    static QByteArray downloaded(const QProcess &client) {
-        const QString path = findFile(client, "sample.txt");
-        if (path.isEmpty())
+    static QByteArray ReadDownload(const QProcess &Client) {
+        const QString Path = FindFile(Client, "sample.txt");
+        if (Path.isEmpty())
             return {};
 
-        QFile file(path);
-        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        QFile File(Path);
+        return File.open(QIODevice::ReadOnly) ? File.readAll() : QByteArray();
     }
 
-    bool transferActive(QProcess &client) {
-        const QString peer = (&client == &ipv4) ? "127.0.0.1" : "\"::1\"";
+    bool TransferActive(QProcess &Client) {
+        const QString PeerAddress = (&Client == &IPv4) ? "127.0.0.1" : "\"::1\"";
 
-        return output(server).contains(peer) && !output(client).contains(success) && !findFile(client, "sample.txt").isEmpty() && downloaded(client) != expected;
+        return Output(Server).contains(PeerAddress) && !Output(Client).contains(SuccessPattern) && !FindFile(Client, "sample.txt").isEmpty() && ReadDownload(Client) != Expected;
     }
 
-    bool verifyFile(const QProcess &client) const {
-        const QByteArray actual = downloaded(client);
-        if (actual.size() != expected.size()) {
-            qWarning() << "Expected bytes:" << expected.size() << ", but received:" << actual.size() << " in " << client.workingDirectory() << "\n";
+    bool VerifyFile(const QProcess &Client) const {
+        const QByteArray Actual = ReadDownload(Client);
+        if (Actual.size() != Expected.size()) {
+            qWarning() << "Expected bytes:" << Expected.size() << ", but received:" << Actual.size() << " in " << Client.workingDirectory() << "\n";
             return false;
         }
-        for (qsizetype i = 0; i < expected.size(); ++i) {
-            if (actual[i] != expected[i]) {
-                qWarning() << "First difference at offset" << i << "expected:" << expected[i] << "received:" << actual[i] << "\n";
+        for (qsizetype Index = 0; Index < Expected.size(); ++Index) {
+            if (Actual[Index] != Expected[Index]) {
+                qWarning() << "First difference at offset" << Index << "expected:" << Expected[Index] << "received:" << Actual[Index] << "\n";
                 return false;
             }
         }
@@ -117,51 +117,51 @@ class TestFastDownloader : public QObject
     }
 
     // Regex for <anything>.txt, used to compare filenames
-    static QStringList fileNames(QProcess &client) {
-        static const QRegularExpression pattern(R"([A-Za-z0-9_.-]+\.txt\b)");
-        auto matches = pattern.globalMatch(output(client));
-        QStringList names;
+    static QStringList FileNames(QProcess &Client) {
+        static const QRegularExpression Pattern(R"([A-Za-z0-9_.-]+\.txt\b)");
+        auto Matches = Pattern.globalMatch(Output(Client));
+        QStringList Names;
 
-        while (matches.hasNext())
-            names.append(matches.next().captured());
+        while (Matches.hasNext())
+            Names.append(Matches.next().captured());
 
-        names.sort();
+        Names.sort();
 
-        return names;
+        return Names;
     }
 
     // Regex that checks if arg size is in output
-    static bool hasSize(QProcess &client, qint64 size) {
-        const QRegularExpression number(QStringLiteral(R"(\b%1\b)").arg(size));
-        const QString text = output(client);
+    static bool HasSize(QProcess &Client, qint64 Size) {
+        const QRegularExpression Number(QStringLiteral(R"(\b%1\b)").arg(Size));
+        const QString Text = Output(Client);
 
-        return text.contains("sample.txt") && text.contains(number);
+        return Text.contains("sample.txt") && Text.contains(Number);
     }
 
-    static void stopProcess(QProcess &process, bool isClient) {
-        if (process.state() != QProcess::NotRunning && isClient) {
-            process.write("quit\n");
-            process.waitForFinished(2000);
+    static void StopProcess(QProcess &Process, bool IsClient) {
+        if (Process.state() != QProcess::NotRunning && IsClient) {
+            Process.write("quit\n");
+            Process.waitForFinished(2000);
         }
 
-        if (process.state() != QProcess::NotRunning) {
-            process.kill();
-            process.waitForFinished(3000);
+        if (Process.state() != QProcess::NotRunning) {
+            Process.kill();
+            Process.waitForFinished(3000);
         }
 
-        if (process.isOpen()) {
-            const QByteArray log = process.readAll();
+        if (Process.isOpen()) {
+            const QByteArray Log = Process.readAll();
 
-            if (!log.isEmpty())
-                qInfo().noquote() << QFileInfo(process.program()).baseName() << log;
+            if (!Log.isEmpty())
+                qInfo().noquote() << QFileInfo(Process.program()).baseName() << Log;
         }
     }
 
-    void stopAll() {
-        stopProcess(ipv6, true);
-        stopProcess(ipv4, true);
-        stopProcess(server, false);
-        folder.reset();
+    void StopAll() {
+        StopProcess(IPv6, true);
+        StopProcess(IPv4, true);
+        StopProcess(Server, false);
+        Folder.reset();
     }
 
 private slots:
@@ -169,127 +169,127 @@ private slots:
         qputenv("QT_FORCE_STDERR_LOGGING", "1");
         qputenv("FD_STEP", "1");
 
-        folder = std::make_unique<QTemporaryDir>();
+        Folder = std::make_unique<QTemporaryDir>();
 
-        QVERIFY2(folder->isValid(), qPrintable(folder->errorString()));
-        QDir root(folder->path());
+        QVERIFY2(Folder->isValid(), qPrintable(Folder->errorString()));
+        QDir Root(Folder->path());
 
         // temp dirs
-        QVERIFY(root.mkdir("database"));
-        QVERIFY(root.mkpath("v4/downloads"));
-        QVERIFY(root.mkpath("v6/downloads"));
+        QVERIFY(Root.mkdir("database"));
+        QVERIFY(Root.mkpath("v4/downloads"));
+        QVERIFY(Root.mkpath("v6/downloads"));
 
         // Randomly generated file
-        QRandomGenerator random(27000);
-        QByteArray source("BalloonJJbookkeeper");
+        QRandomGenerator Generator(27000);
+        QByteArray Source("BalloonJJbookkeeper");
 
-        while (source.size() < 16387)
-            source.append(char('a' + random.bounded(26)));
+        while (Source.size() < 16387)
+            Source.append(char('a' + Generator.bounded(26)));
 
         // Used to verify.
-        expected = source.toLower();
-        expected.replace('j', 'i');
+        Expected = Source.toLower();
+        Expected.replace('j', 'i');
 
-        QVERIFY(writeFile(root.filePath("database/sample.txt"), source));
-        QVERIFY(writeFile(root.filePath("database/alpha.txt"), "apple"));
+        QVERIFY(WriteTestFile(Root.filePath("database/sample.txt"), Source));
+        QVERIFY(WriteTestFile(Root.filePath("database/alpha.txt"), "apple"));
 
-        QVERIFY(startProgram(server, "Server", root.absolutePath()));
-        QTRY_VERIFY_WITH_TIMEOUT(output(server).contains("Server started"), 5000);
-        server.readAll();
+        QVERIFY(StartProgram(Server, "Server", Root.absolutePath()));
+        QTRY_VERIFY_WITH_TIMEOUT(Output(Server).contains("Server started"), 5000);
+        Server.readAll();
 
-        QVERIFY(startProgram(ipv4, "IPv4Client", root.filePath("v4")));
-        QVERIFY(sendCommand(ipv4, "connect"));
+        QVERIFY(StartProgram(IPv4, "IPv4Client", Root.filePath("v4")));
+        QVERIFY(SendCommand(IPv4, "connect"));
 
-        QTRY_VERIFY_WITH_TIMEOUT(output(ipv4).contains("Connected to server."), 5000);
-        QTRY_VERIFY_WITH_TIMEOUT(output(server).contains("127.0.0.1"), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(Output(IPv4).contains("Connected to server."), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(Output(Server).contains("127.0.0.1"), 5000);
     }
 
     void init() {}
     void cleanup() {}
     void cleanupTestCase() {
-        stopAll();
+        StopAll();
     }
 
-    void testList() {
-        const QStringList expectedNames{"alpha.txt", "sample.txt"};
-        QVERIFY(sendCommand(ipv4, "list"));
-        QTRY_COMPARE_WITH_TIMEOUT(fileNames(ipv4), expectedNames, 5000);
+    void TestList() {
+        const QStringList ExpectedNames{"alpha.txt", "sample.txt"};
+        QVERIFY(SendCommand(IPv4, "list"));
+        QTRY_COMPARE_WITH_TIMEOUT(FileNames(IPv4), ExpectedNames, 5000);
     }
 
-    void testInfo() {
-        QVERIFY(sendCommand(ipv4, "info sample.txt"));
-        QTRY_VERIFY_WITH_TIMEOUT(hasSize(ipv4, expected.size()), 5000);
+    void TestInfo() {
+        QVERIFY(SendCommand(IPv4, "info sample.txt"));
+        QTRY_VERIFY_WITH_TIMEOUT(HasSize(IPv4, Expected.size()), 5000);
     }
 
-    void testMissing_data() {
-        QTest::addColumn<QByteArray>("command");
+    void TestMissing_data() {
+        QTest::addColumn<QByteArray>("Command");
         QTest::newRow("info") << QByteArray("info absent.txt");
         QTest::newRow("download") << QByteArray("download absent.txt");
     }
 
-    void testMissing() {
-        QFETCH(QByteArray, command);
-        QVERIFY(sendCommand(ipv4, command));
+    void TestMissing() {
+        QFETCH(QByteArray, Command);
+        QVERIFY(SendCommand(IPv4, Command));
 
-        QTRY_VERIFY_WITH_TIMEOUT(output(ipv4).contains(missing), 2000);
-        QVERIFY(findFile(ipv4, "absent.txt").isEmpty());
+        QTRY_VERIFY_WITH_TIMEOUT(Output(IPv4).contains(MissingPattern), 2000);
+        QVERIFY(FindFile(IPv4, "absent.txt").isEmpty());
 
-        QVERIFY(sendCommand(ipv4, "info sample.txt"));
-        QTRY_VERIFY_WITH_TIMEOUT(hasSize(ipv4, expected.size()), 2000);
+        QVERIFY(SendCommand(IPv4, "info sample.txt"));
+        QTRY_VERIFY_WITH_TIMEOUT(HasSize(IPv4, Expected.size()), 2000);
     }
 
-    void testDownload() {
-        QVERIFY(sendCommand(ipv4, "download sample.txt"));
-        QTRY_VERIFY_WITH_TIMEOUT(output(ipv4).contains(success), 25000);
+    void TestDownload() {
+        QVERIFY(SendCommand(IPv4, "download sample.txt"));
+        QTRY_VERIFY_WITH_TIMEOUT(Output(IPv4).contains(SuccessPattern), 25000);
 
-        QVERIFY(verifyFile(ipv4));
+        QVERIFY(VerifyFile(IPv4));
     }
 
-    void testDualStack() {
-        server.readAll();
-        QVERIFY(startProgram(ipv6, "IPv6Client", folder->filePath("v6")));
-        QVERIFY(sendCommand(ipv6, "connect"));
-        QTRY_VERIFY_WITH_TIMEOUT(output(ipv6).contains("Connected to server."), 5000);
-        QTRY_VERIFY_WITH_TIMEOUT(output(server).contains("\"::1\""), 5000);
+    void TestDualStack() {
+        Server.readAll();
+        QVERIFY(StartProgram(IPv6, "IPv6Client", Folder->filePath("v6")));
+        QVERIFY(SendCommand(IPv6, "connect"));
+        QTRY_VERIFY_WITH_TIMEOUT(Output(IPv6).contains("Connected to server."), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(Output(Server).contains("\"::1\""), 5000);
 
-        server.readAll();
-        step("Start both downloads");
-        QVERIFY(sendCommand(ipv4, "download sample.txt", false));
-        QVERIFY(sendCommand(ipv6, "download sample.txt", false));
+        Server.readAll();
+        Step("Start both downloads");
+        QVERIFY(SendCommand(IPv4, "download sample.txt", false));
+        QVERIFY(SendCommand(IPv6, "download sample.txt", false));
 
-        QTRY_VERIFY_WITH_TIMEOUT(transferActive(ipv4) && transferActive(ipv6), 5000);
-        QTRY_VERIFY_WITH_TIMEOUT(output(ipv4).contains(success), 25000);
-        QTRY_VERIFY_WITH_TIMEOUT(output(ipv6).contains(success), 25000);
-        QVERIFY(verifyFile(ipv4));
-        QVERIFY(verifyFile(ipv6));
+        QTRY_VERIFY_WITH_TIMEOUT(TransferActive(IPv4) && TransferActive(IPv6), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(Output(IPv4).contains(SuccessPattern), 25000);
+        QTRY_VERIFY_WITH_TIMEOUT(Output(IPv6).contains(SuccessPattern), 25000);
+        QVERIFY(VerifyFile(IPv4));
+        QVERIFY(VerifyFile(IPv6));
     }
 
-    void testServerDisconnect() {
-        server.readAll();
+    void TestDisconnect() {
+        Server.readAll();
 
-        QVERIFY(sendCommand(ipv4, "download sample.txt"));
-        QTRY_VERIFY_WITH_TIMEOUT(transferActive(ipv4), 25000);
+        QVERIFY(SendCommand(IPv4, "download sample.txt"));
+        QTRY_VERIFY_WITH_TIMEOUT(TransferActive(IPv4), 25000);
 
         QTest::qWait(250);
 
-        QVERIFY(transferActive(ipv4));
+        QVERIFY(TransferActive(IPv4));
 
-        ipv4.readAll();
-        server.kill();
+        IPv4.readAll();
+        Server.kill();
 
-        QVERIFY(server.waitForFinished(3000));
+        QVERIFY(Server.waitForFinished(3000));
 
-        QTRY_VERIFY_WITH_TIMEOUT(output(ipv4).contains(lost), 7000);
-        QCOMPARE(ipv4.state(), QProcess::Running);
+        QTRY_VERIFY_WITH_TIMEOUT(Output(IPv4).contains(LostPattern), 7000);
+        QCOMPARE(IPv4.state(), QProcess::Running);
 
-        QVERIFY(ipv4.write("quit\n") == 5);
-        QVERIFY(ipv4.waitForFinished(5000));
+        QVERIFY(IPv4.write("quit\n") == 5);
+        QVERIFY(IPv4.waitForFinished(5000));
 
-        QCOMPARE(ipv4.exitStatus(), QProcess::NormalExit);
-        QCOMPARE(ipv4.exitCode(), 0);
+        QCOMPARE(IPv4.exitStatus(), QProcess::NormalExit);
+        QCOMPARE(IPv4.exitCode(), 0);
 
-        QVERIFY(!output(ipv4).contains(success));
-        QVERIFY(downloaded(ipv4) != expected);
+        QVERIFY(!Output(IPv4).contains(SuccessPattern));
+        QVERIFY(ReadDownload(IPv4) != Expected);
     }
 };
 

@@ -2,32 +2,32 @@
 #include "client.h"
 #include "userinterface.h"
 
-int main(int argc, char *argv[])
+int main(int ArgCount, char *ArgValues[])
 {
-    QCoreApplication a(argc, argv);
+    QCoreApplication Application(ArgCount, ArgValues);
 
-    UserInterface ui;
-    Client client;
+    UserInterface Interface;
+    Client TcpClient;
 
     // UI to quit
-    QObject::connect(&ui, &UserInterface::quitRequested, &a, &QCoreApplication::quit);
+    QObject::connect(&Interface, &UserInterface::QuitRequested, &Application, &QCoreApplication::quit);
 
     // UI to client
-    QObject::connect(&ui, &UserInterface::infoRequested, &client, &Client::listInfo);
-    QObject::connect(&ui, &UserInterface::fileInfoRequested, &client, &Client::listFile);
-    QObject::connect(&ui, &UserInterface::donwloadRequested, &client, &Client::download);
-    QObject::connect(&ui, &UserInterface::quitRequested, &client, &Client::quit);
-    QObject::connect(&ui, &UserInterface::connectRequested, &client, &Client::connectToServer);
+    QObject::connect(&Interface, &UserInterface::InfoRequested, &TcpClient, &Client::ListInfo);
+    QObject::connect(&Interface, &UserInterface::FileInfoRequested, &TcpClient, &Client::ListFile);
+    QObject::connect(&Interface, &UserInterface::DownloadRequested, &TcpClient, &Client::Download);
+    QObject::connect(&Interface, &UserInterface::QuitRequested, &TcpClient, &Client::Quit);
+    QObject::connect(&Interface, &UserInterface::ConnectRequested, &TcpClient, &Client::ConnectToServer);
 
     // client to ui
-    QObject::connect(&client, &Client::connected, &ui, &UserInterface::showConnected);
-    QObject::connect(&client, &Client::errorOccurred, &ui, &UserInterface::showError);
-    QObject::connect(&client, &Client::signalFileList, &ui, &UserInterface::showFileList);
-    QObject::connect(&client, &Client::signalFileInfo, &ui, &UserInterface::showFileInfo);
-    QObject::connect(&client, &Client::signalDownloadFinished, &ui, &UserInterface::showDownloadFinished);
+    QObject::connect(&TcpClient, &Client::Connected, &Interface, &UserInterface::ShowConnected);
+    QObject::connect(&TcpClient, &Client::ErrorOccurred, &Interface, &UserInterface::ShowError);
+    QObject::connect(&TcpClient, &Client::SignalFileList, &Interface, &UserInterface::ShowFileList);
+    QObject::connect(&TcpClient, &Client::SignalFileInfo, &Interface, &UserInterface::ShowFileInfo);
+    QObject::connect(&TcpClient, &Client::DownloadFinished, &Interface, &UserInterface::ShowDownloadSuccess);
 
 
-    ui.startInput();
+    Interface.StartInput();
 
     return QCoreApplication::exec();
 }

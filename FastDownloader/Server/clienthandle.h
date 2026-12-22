@@ -14,53 +14,53 @@ class ClientHandle : public QThread
     Q_OBJECT
 
 public:
-    ClientHandle(qintptr socketDescriptor, QObject *parent);
+    ClientHandle(qintptr Descriptor, QObject *Parent);
 
     void run() override;
 
 signals:
-    void error(QAbstractSocket::SocketError socketError);
+    void SocketErrorOccurred(QAbstractSocket::SocketError SocketError);
 
 private:
-    enum class State {CLIENT_CONNECTED, TRANSFERING, WAIT_ACK};
+    enum class State {ClientConnected, Transferring, WaitAck};
 
-    static constexpr int ACK_TIMER_TIMEOUT_MS = 5000;
-    static constexpr qint64 BLOCK_SIZE = MAX_MESSAGE_LENGTH;
-    static constexpr int TRANSFER_DELAY_MS = 1000;
-    static constexpr char DATABASE_DIR[] = "database";
+    static constexpr int AckTimeoutMs = 5000;
+    static constexpr qint64 BlockSize = MaxMessageLength;
+    static constexpr int TransferDelayMs = 1000;
+    static constexpr char DatabasePath[] = "database";
 
-    void msgHandle(QTcpSocket& socket);
-    void parseMessage(QTcpSocket& socket, const QByteArray& msg);
-    void handleTransfering(QTcpSocket& socket);
-    void handleWaitAck(QTcpSocket& socket, const QByteArray& message, bool timeout);
-    inline bool getData(const QString& filename, qint64 segment) {
-        QDir database_dir(DATABASE_DIR);
+    void HandleMessage(QTcpSocket& Socket);
+    void ParseMessage(QTcpSocket& Socket, const QByteArray& Message);
+    void HandleTransfer(QTcpSocket& Socket);
+    void HandleWaitAck(QTcpSocket& Socket, const QByteArray& Message, bool Timeout);
+    inline bool GetData(const QString& FileName, qint64 Segment) {
+        QDir DatabaseDir(DatabasePath);
 
-        transferFile->setFileName(database_dir.filePath(filename));
+        TransferFile->setFileName(DatabaseDir.filePath(FileName));
 
-        if (!transferFile->open(QIODevice::ReadOnly)) {
-            qDebug() << "File error:" << transferFile->errorString();
+        if (!TransferFile->open(QIODevice::ReadOnly)) {
+            qDebug() << "File error:" << TransferFile->errorString();
             return false;
         }
 
-        if (!transferFile->seek(segment)) {
-            transferFile->close();
+        if (!TransferFile->seek(Segment)) {
+            TransferFile->close();
             return false;
         }
 
         return true;
     }
-    void sendFileList(QTcpSocket& socket);
-    void sendFileInfo(QTcpSocket& socket, const QString& filename);
+    void SendFileList(QTcpSocket& Socket);
+    void SendFileInfo(QTcpSocket& Socket, const QString& FileName);
 
-    qintptr socketDescriptor_;
-    QByteArray receiveBuffer;
+    qintptr SocketDescriptor;
+    QByteArray ReceiveBuffer;
 
-    QFile* transferFile = nullptr;
-    QTimer* ackTimer = nullptr;
-    qint64 remainingSize = 0;
+    QFile* TransferFile = nullptr;
+    QTimer* AckTimer = nullptr;
+    qint64 RemainingSize = 0;
 
-    State clientState = State::CLIENT_CONNECTED;
+    State ClientState = State::ClientConnected;
 };
 
 #endif // CLIENTHANDLE_H

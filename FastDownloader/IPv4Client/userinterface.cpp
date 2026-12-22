@@ -1,86 +1,86 @@
 #include "userinterface.h"
 #include "qdebug.h"
 
-UserInterface::UserInterface(QObject *parent) : QObject{parent} {
+UserInterface::UserInterface(QObject *Parent) : QObject{Parent} {
 
 }
 
 UserInterface::~UserInterface() {
-    if (inputThread.joinable()) {
-        inputThread.join();
+    if (InputThread.joinable()) {
+        InputThread.join();
     }
 }
 
-void UserInterface::processCommand(const QString& command) {
-    QStringList args = command.trimmed().split(' ', Qt::SkipEmptyParts);
+void UserInterface::ProcessCommand(const QString& Command) {
+    QStringList Arguments = Command.trimmed().split(' ', Qt::SkipEmptyParts);
 
-    if (args.isEmpty()) return;
+    if (Arguments.isEmpty()) return;
 
-    QString cmd = args[0].toLower();
+    QString CommandName = Arguments[0].toLower();
 
-    if (cmd == "connect") {
-        emit connectRequested();
-    } else if (cmd == "list") {
-        emit infoRequested();
-    } else if (cmd == "info" && args.size() >= 2) {
-        emit fileInfoRequested(args[1]);
-    } else if (cmd == "download" && args.size() == 2) {
-        emit donwloadRequested(args[1]);
-    } else if (cmd == "quit") {
-        emit quitRequested();
+    if (CommandName == "connect") {
+        emit ConnectRequested();
+    } else if (CommandName == "list") {
+        emit InfoRequested();
+    } else if (CommandName == "info" && Arguments.size() >= 2) {
+        emit FileInfoRequested(Arguments[1]);
+    } else if (CommandName == "download" && Arguments.size() == 2) {
+        emit DownloadRequested(Arguments[1]);
+    } else if (CommandName == "quit") {
+        emit QuitRequested();
     } else {
-        showError("Unknown command or missing arguments.");
+        ShowError("Unknown command or missing arguments.");
         qDebug().noquote() << "Usage:\n"
-                << "  connect                  Connect to server\n"
-                << "  list                     List available files\n"
-                << "  info <filename>          Show file information\n"
-                << "  download <filename>      Download a file\n"
-                << "  quit                     Disconnect and exit\n";
+                           << "  connect                  Connect to server\n"
+                           << "  list                     List available files\n"
+                           << "  info <filename>          Show file information\n"
+                           << "  download <filename>      Download a file\n"
+                           << "  quit                     Disconnect and exit\n";
     }
 }
 
-void UserInterface::showConnected() {
+void UserInterface::ShowConnected() {
     QTextStream(stdout) << "Connected to server." << Qt::endl;
 }
 
-void UserInterface::showFileList(const QString& files) {
-    QTextStream(stdout) << "Available files:\n" << files << Qt::endl;
+void UserInterface::ShowFileList(const QString& Files) {
+    QTextStream(stdout) << "Available files:\n" << Files << Qt::endl;
 }
 
-void UserInterface::showFileInfo(const QString& filename, qint64 size) {
-    QTextStream(stdout) << "File: " << filename
-                        << "\nSize: " << size << " bytes"
+void UserInterface::ShowFileInfo(const QString& FileName, qint64 Size) {
+    QTextStream(stdout) << "File: " << FileName
+                        << "\nSize: " << Size << " bytes"
                         << Qt::endl;
 }
 
-void UserInterface::showDownloadFinished() {
+void UserInterface::ShowDownloadSuccess() {
     QTextStream(stdout) << "Download completed successfully." << Qt::endl;
 }
 
-void UserInterface::showError(const QString& message) {
-    QTextStream(stderr) << "Error: " << message << Qt::endl;
+void UserInterface::ShowError(const QString& Message) {
+    QTextStream(stderr) << "Error: " << Message << Qt::endl;
 }
 
-void UserInterface::startInput() {
-    inputThread = std::thread([this]() {
-        QTextStream in(stdin);
-        QTextStream out(stdout);
+void UserInterface::StartInput() {
+    InputThread = std::thread([this]() {
+        QTextStream Input(stdin);
+        QTextStream Output(stdout);
 
         while (true) {
-            QString command = in.readLine();
+            QString Command = Input.readLine();
 
-            if (command.isNull()) {
+            if (Command.isNull()) {
                 QMetaObject::invokeMethod(this, [this]() {
-                    emit quitRequested();
+                    emit QuitRequested();
                 }, Qt::QueuedConnection);
                 break;
             }
 
-            QMetaObject::invokeMethod(this, [this, command]() {
-                processCommand(command);
+            QMetaObject::invokeMethod(this, [this, Command]() {
+                ProcessCommand(Command);
             }, Qt::QueuedConnection);
 
-            if (command.trimmed().compare("quit", Qt::CaseInsensitive) == 0) {
+            if (Command.trimmed().compare("quit", Qt::CaseInsensitive) == 0) {
                 break;
             }
         }
